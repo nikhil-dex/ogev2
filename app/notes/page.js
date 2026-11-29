@@ -1,5 +1,5 @@
 'use client';
-import { sessionFetch, invalidateSessionCache } from '../../lib/session-api-cache.js';
+import { sessionFetch, invalidateSessionCache, isSessionReadStale } from '../../lib/session-api-cache.js';
 import { useSessionViewState, useSessionScroll } from '../components/use-session-view-state.js';
 import { useSessionReadRefresh } from '../components/use-session-read-refresh.js';
 import { ActionLoading, LoadingScreen } from '../components/loading-feedback.js';
@@ -66,6 +66,7 @@ export default function NotesPage({
   const [selectedTag, setSelectedTag] = useSessionViewState(notesApi + ':selectedTag', '');
   const [sortOrder, setSortOrder] = useSessionViewState(notesApi + ':sortOrder', 'latest');
   const [loading, setLoading] = useState(true);
+  const [hydratingRecent, setHydratingRecent] = useState(false);
   useSessionScroll(notesApi, !loading, 'note');
   const [offlineReadOnly, setOfflineReadOnly] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -270,8 +271,9 @@ export default function NotesPage({
   const listWrites = useRef(0);
   const notesListPath = vaultMode ? notesApi + '?paged=true&limit=20' : notesApi;
   const load = useCallback(async (preferredSubject = '', initialVisit = false) => {
-    listReadEpoch.current++;
+    const epoch = ++listReadEpoch.current;
     expandedLibrary.current = false;
+    setHydratingRecent(false);
     // A saved change or Refresh invalidates previous GitHub page cursors.
     // Abort in-progress read-only searches before replacing the list.
     searchScanRef.current?.abort();
@@ -300,15 +302,31 @@ export default function NotesPage({
       }
       const linkId = vaultMode ? new URLSearchParams(window.location.search).get('note') : null;
       const useStale = initialVisit && !isVaultNoteId(linkId);
-      const [subjectList, response, recentResults] = await Promise.all([
+      const [subjectList, response] = await Promise.all([
         responseJson(await sessionFetch('/api/subjects', { cache: 'no-store' }, { stale: useStale })),
-        responseJson(await sessionFetch(vaultMode ? notesApi + '?paged=true&limit=20' : notesApi, { cache: 'no-store' }, { stale: useStale })),
-        Promise.allSettled(recentIds.map(async (id) =>
-          responseJson(await fetch(notesApi + '?id=' + encodeURIComponent(id),
-            { cache: 'no-store' })))),
+        responseJson(await sessionFetch(vaultMode ? notesApi + '?paged=true&limit=20' : notesApi, { cache: 'no-store' }, { stale: useStale, force: isVaultNoteId(linkId) })),
       ]);
       const noteList = vaultMode ? response.notes : response;
       if (!Array.isArray(noteList)) throw new Error('Invalid GitHub notes response.');
+      if (epoch !== listReadEpoch.current) return;
+      const missingRecentIds = recentIds.filter(id => id === linkId?.toLowerCase() || !noteList.some(note => note.id === id));
+      // Render the list first on ordinary revisits; direct links still wait
+      // for an authenticated detail read. Never overwrite an editor opened
+      // while these extra reads are pending.
+      if (useStale && missingRecentIds.length) {
+        setHydratingRecent(true);
+        setSubjects(subjectList);
+        setNotes(noteList);
+        setOfflineReadOnly(vaultMode && !navigator.onLine);
+        setNextNotesCursor(vaultMode ? response.nextCursor || null : null);
+        setTotalVaultNotes(vaultMode ? response.total : null);
+        setActiveSubject(current => subjectList.some(subject => subject.slug === current) ? current : subjectList[0]?.slug || '');
+        setLoading(false);
+      }
+      const recentResults = await Promise.allSettled(missingRecentIds.map(async id =>
+        responseJson(await fetch(notesApi + '?id=' + encodeURIComponent(id), { cache: 'no-store' }))));
+      setHydratingRecent(false);
+      if (epoch !== listReadEpoch.current) return;
       const recentNotes = recentResults.filter((result) => result.status === 'fulfilled')
         .map((result) => result.value);
       const loadedNotes = vaultMode
@@ -318,7 +336,7 @@ export default function NotesPage({
       setSubjects(subjectList);
       setNotes(loadedNotes);
       setOfflineReadOnly(vaultMode && !navigator.onLine);
-      if (vaultMode && navigator.onLine) {
+      if (vaultMode && navigator.onLine && !isSessionReadStale(notesListPath)) {
         try {
           const key = vaultReadCacheKey(vaultOwnerId, vaultRepoId);
           saveVaultReadCache(window.localStorage, key, subjectList, loadedNotes);
@@ -342,6 +360,7 @@ export default function NotesPage({
         setError('Could not open the linked GitHub Note. Refresh or check your Vault connection.');
       }
     } catch (err) {
+      if (epoch !== listReadEpoch.current) return;
       let cached = null;
       if (vaultMode) {
         try {
@@ -362,9 +381,9 @@ export default function NotesPage({
         setError(err.message || 'Could not load your notes.');
       }
     } finally {
-      setLoading(false);
+      if (epoch === listReadEpoch.current) { setLoading(false); setHydratingRecent(false); }
     }
-  }, [notesApi, vaultMode, vaultOwnerId, vaultRepoId, setActiveSubject]);
+  }, [notesApi, notesListPath, vaultMode, vaultOwnerId, vaultRepoId, setActiveSubject]);
 
   // Only refresh the initial list window. Do not replace a reader, editor,
   // or a larger paginated/search result while the user is working.
@@ -390,7 +409,7 @@ export default function NotesPage({
   }, [notesListPath, vaultMode, setActiveSubject]);
   useSessionReadRefresh(refreshLibrary, notesListPath,
     !loading && !saving && !noteDialog && !readerNote && !subjectSaving &&
-    !showSubjectForm && !loadingMoreNotes && !searchScanBusy && !linkScanBusy);
+    !showSubjectForm && !loadingMoreNotes && !searchScanBusy && !linkScanBusy && !hydratingRecent);
 
   async function loadMoreVaultNotes() {
     if (!vaultMode || !nextNotesCursor || loadingMoreNotes || loading || searchScanBusy) return;
