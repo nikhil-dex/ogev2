@@ -10,10 +10,10 @@ function store(values) {
 async function mount(local,session) {
   const nodes = new Map();
   const node = id => {
-    if (!nodes.has(id)) nodes.set(id,{value:id==='category'?'Browser':'',handlers:{},classList:{toggle(){}},setAttribute(){},replaceChildren(){},addEventListener(name,fn){this.handlers[name]=fn;}});
+    if (!nodes.has(id)) nodes.set(id,{value:id==='category'?'Browser':'',handlers:{},classList:{toggle(){}},setAttribute(){},replaceChildren(){},addEventListener(name,fn){const previous=this.handlers[name];this.handlers[name]=(...args)=>{previous?.(...args);return fn(...args);};},dispatchEvent(event){return this.handlers[event.type]?.(event);}});
     return nodes.get(id);
   };
-  const ctx={document:{getElementById:node},chrome:{storage:{local:store(local),session:store(session)},permissions:{contains:async()=>true}},window:{confirm:()=>true},URL};
+  const ctx={document:{getElementById:node},chrome:{storage:{local:store(local),session:store(session)},permissions:{contains:async()=>true}},window:{confirm:()=>true},URL,Event:class Event{constructor(type){this.type=type;} }};
   vm.createContext(ctx);
   vm.runInContext(source,ctx);
   await new Promise(resolve=>setImmediate(resolve));
@@ -48,4 +48,29 @@ test('draft changes do not alter active connection and reset clears both stores'
   await ui.node('resetExtension').handlers.click();
   assert.deepEqual(local,{});
   assert.deepEqual(session,{});
+});
+
+test('fresh extension defaults to production without storing an unauthorized connection',async()=>{
+ const local={},session={};
+ const ui=await mount(local,session);
+ assert.equal(ui.node('baseUrl').value,'https://oge.noyau.in');
+ assert.equal(ui.node('connectionOrigin').textContent,'https://oge.noyau.in');
+ assert.equal(ui.node('connectPanel').hidden,false);
+ assert.deepEqual(local,{});
+ assert.deepEqual(session,{});
+ assert.throws(()=>vm.runInContext('getConnection()',ui.ctx),/Sign in to Oge/);
+});
+test('existing custom connection remains intact until explicitly replaced',async()=>{
+ const local={baseUrl:'https://example.com',token:'oge_'+'c'.repeat(45)},session={};
+ let ui=await mount(local,session);
+ assert.equal(ui.node('baseUrl').value,local.baseUrl);
+ ui.node('useDefaultWebsite').handlers.click();
+ ui=await mount(local,session);
+ assert.equal(ui.node('baseUrl').value,'https://oge.noyau.in');
+ assert.equal(ui.node('token').value,'');
+ assert.equal(vm.runInContext('getConnection().origin',ui.ctx),'https://example.com');
+ await ui.node('resetExtension').handlers.click();
+ assert.equal(ui.node('baseUrl').value,'https://oge.noyau.in');
+ assert.deepEqual(local,{});
+ assert.deepEqual(session,{});
 });
