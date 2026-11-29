@@ -24,6 +24,8 @@ function nextWithNonce(request) {
 export default auth((request) => {
   const { pathname } = request.nextUrl;
   if (pathname.startsWith('/api/auth/')) return secure(NextResponse.next());
+  // MCP authenticates individual tool calls with its own scoped bearer grant.
+  if (pathname === '/mcp') return secure(NextResponse.next());
   // OAuth discovery and token exchange have independent validation, not cookie auth.
   if (request.method === 'GET' && ['/.well-known/oauth-authorization-server', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(pathname)) return secure(NextResponse.next());
   if (pathname === '/api/chatgpt/token' && request.method === 'POST') return secure(NextResponse.next());
