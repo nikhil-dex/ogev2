@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { LegalLinks } from './components/legal-layout';
 import { auth } from '../auth.js';
 import { hasActiveExtensionToken } from '../lib/extension-token.js';
 import { getDatabase } from '../lib/mongodb.js';
@@ -143,7 +144,7 @@ export default async function HomePage() {
         <QuickNotesPanel apiPath={quickNotesApi} />
       </section>}
 
-      <footer className="oge-footer"><Link className="oge-brand oge-footer-brand" href="/"><span className="oge-brand-mark">O</span><span>OgeNotes</span></Link><span>A little more organized, every day.</span><Link href="/settings">Settings <span aria-hidden="true">↗</span></Link></footer>
+      <footer className="oge-footer"><Link className="oge-brand oge-footer-brand" href="/"><span className="oge-brand-mark">O</span><span>OgeNotes</span></Link><LegalLinks /><Link href="/settings">Settings <span aria-hidden="true">↗</span></Link></footer>
     </main>
   );
 }
