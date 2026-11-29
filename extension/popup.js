@@ -182,14 +182,27 @@ $('toolLinks').addEventListener('click', () => {
 });
 $('toolConnect').addEventListener('click', () => showTool('connect'));
 $('signInExtension').addEventListener('click', async () => {
+  const actionButton = $('signInExtension');
+  if (actionButton.disabled) return;
+  actionButton.disabled = true;
+  actionButton.setAttribute('aria-busy','true');
+  status('Opening sign-in…');
+  try {
   try {
     const origin = normalizeBase(baseUrl.value);
     if (!await ensureHostPermission(origin)) throw new Error('Allow access to your Oge website first.');
     await chrome.tabs.create({url:chrome.runtime.getURL('account.html') + '#' + encodeURIComponent(origin)});
     status('Complete sign-in in the opened tab.');
   } catch(error) { status(error.message, true); }
+  } finally { actionButton.disabled = false; actionButton.setAttribute('aria-busy','false'); }
 });
 $('signOutExtension').addEventListener('click', async () => {
+  const actionButton = $('signOutExtension');
+  if (actionButton.disabled) return;
+  actionButton.disabled = true;
+  actionButton.setAttribute('aria-busy','true');
+  status('Signing out…');
+  try {
   if (!window.confirm('Sign out of this extension?')) return;
   try {
     await chrome.storage.local.remove(['baseUrl','token','extensionAccount']);
@@ -199,10 +212,17 @@ $('signOutExtension').addEventListener('click', async () => {
     $('accountState').textContent = 'Not connected';
     status('Signed out of this extension. Your website session is unchanged.');
   } catch(error) { status(error.message,true); }
+  } finally { actionButton.disabled = false; actionButton.setAttribute('aria-busy','false'); }
 });
 $('refreshLinks').addEventListener('click', () => void loadProfileLinks());
 
 $('saveSettings').addEventListener('click', async () => {
+  const actionButton = $('saveSettings');
+  if (actionButton.disabled) return;
+  actionButton.disabled = true;
+  actionButton.setAttribute('aria-busy','true');
+  status('Saving connection…');
+  try {
   try {
     const { origin, token } = getConnection(true);
     if (!await ensureHostPermission(origin)) throw new Error('Allow this site in the extension permission prompt to connect.');
@@ -212,6 +232,7 @@ $('saveSettings').addEventListener('click', async () => {
     baseUrl.value = origin;
     status('Connection saved in this browser.');
   } catch (error) { status(error.message || 'Could not save settings.', true); }
+  } finally { actionButton.disabled = false; actionButton.setAttribute('aria-busy','false'); }
 });
 $('resetExtension').addEventListener('click', async () => {
   if (!window.confirm('Reset this OgeNotes extension on this browser? This clears its saved connection and category. Your notes remain safe. This does NOT revoke the token on the server.')) return;
@@ -236,6 +257,12 @@ $('resetExtension').addEventListener('click', async () => {
 });
 
 $('saveTab').addEventListener('click', async () => {
+  const actionButton = $('saveTab');
+  if (actionButton.disabled) return;
+  actionButton.disabled = true;
+  actionButton.setAttribute('aria-busy','true');
+  status('Saving tab…');
+  try {
   try {
     const { origin, token } = getConnection();
     if (!await ensureHostPermission(origin)) throw new Error('Allow this site in the extension permission prompt to connect.');
@@ -253,5 +280,6 @@ $('saveTab').addEventListener('click', async () => {
     await chrome.storage.local.set({ baseUrl: origin, token, category: categoryInput.value.trim().slice(0, 40) });
     status('Saved “' + data.title + '” to OgeNotes.');
   } catch (error) { status(error.message || 'Could not save this tab.', true); }
+  } finally { actionButton.disabled = false; actionButton.setAttribute('aria-busy','false'); }
 });
 loadSettings().catch(() => status('Could not load saved settings.', true));

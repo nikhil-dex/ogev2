@@ -1,4 +1,5 @@
 'use client';
+import { ActionLoading, LoadingScreen } from './loading-feedback.js';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import SiteNavbar from './site-navbar';
@@ -331,6 +332,7 @@ export default function MediaLibrary() {
   return (
     <>
       <SiteNavbar showFiles notesHref="/vault/notes" />
+      <ActionLoading active={busy || previewLoading} label={uploadProgress ? 'Uploading files…' : previewLoading ? 'Opening file…' : 'Updating My Files…'} detail={uploadProgress ? (uploadProgress.finalizing ? 'Saving to GitHub…' : uploadProgress.percent + '%') : ''} />
       <section className="media-hero">
         <p className="eyebrow">PRIVATE RESOURCE SPACE</p>
         <div className="media-title-row"><div><h1>My Files<span className="period">.</span></h1><p className="hub-lead">Keep files of any type organized in private folders.</p></div><span className="media-private-pill">♢ Private storage</span></div>
@@ -354,7 +356,7 @@ export default function MediaLibrary() {
         {uploadProgress && <div className="media-upload-progress" role="status"><span>File {uploadProgress.current} of {uploadProgress.total}: {uploadProgress.name} · {uploadProgress.finalizing ? "Saving to GitHub…" : uploadProgress.percent + "%"}</span><progress value={uploadProgress.percent} max={100} aria-label="Upload progress" /></div>}
         {retryFiles.length > 0 && !busy && <button className="study-button" type="button" onClick={() => void uploadSelectedFiles(retryFiles)}>Retry {retryFiles.length} unfinished file{retryFiles.length === 1 ? "" : "s"}</button>}
         {busy && !uploadProgress && <p className="media-inline-status" role="status">Working… Keep this page open until the operation finishes.</p>}
-        {loading ? <p className="media-empty">Loading your private library…</p> : (
+        {loading ? <LoadingScreen label="Loading your private library…"/> : (
           <>
             {!query && visibleFolders.length > 0 && <div className="media-folder-grid">{visibleFolders.map((folder) => <article className="media-folder-card" key={folder.id}><button className="media-folder-open" type="button" onClick={() => loadLibrary(folder.id)}><span className="media-folder-icon">▰</span><strong>{folder.name}</strong><small>Folder</small></button><div className="media-folder-actions"><button type="button" onClick={() => renameFolder(folder)} disabled={busy} aria-label={`Rename ${folder.name}`}>Rename</button><button type="button" onClick={() => deleteFolder(folder)} disabled={busy} aria-label={`Delete ${folder.name}`}>Delete</button></div></article>)}</div>}
             {visibleFiles.length > 0 ? <div className="media-file-grid">{visibleFiles.map((file) => <article className="media-file-card" key={file.id}><button className="media-file-preview" type="button" onClick={() => openPreview(file)} aria-label={(canViewFile(file) ? 'Preview ' : 'Download ') + file.name}>{canViewFile(file) && file.type.startsWith('image/') ? <span className="media-file-image">▧</span> : <span className="media-file-pdf">{file.type === 'application/pdf' ? 'PDF' : file.type === 'application/zip' ? 'ZIP' : (file.name.split('.').at(-1) || 'FILE').slice(0, 5).toUpperCase()}</span>}</button><div className="media-file-info"><strong title={file.name}>{file.name}</strong><span>{formatBytes(file.size)} · {formatDate(file.updatedAt || file.createdAt)}</span><div className="media-file-actions">{canViewFile(file) && <button type="button" onClick={() => openPreview(file)}>Preview</button>}<button type="button" onClick={() => downloadFile(file)} disabled={busy}>Download</button><button type="button" onClick={() => renameFile(file)} disabled={busy}>Rename</button><button type="button" onClick={() => shareFile(file)} disabled={busy}>Share</button><button type="button" onClick={() => moveFile(file)} disabled={busy}>Move</button><button type="button" onClick={() => deleteFile(file)} disabled={busy}>Delete</button></div></div></article>)}</div> : <div className="media-empty"><span className="media-empty-icon">▧</span><h2>{query ? 'No matches found' : 'Nothing here yet'}</h2><p>{query ? 'Try another filename or clear your search.' : 'Upload any file, or create a folder to get started.'}</p></div>}

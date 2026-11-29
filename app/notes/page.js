@@ -1,4 +1,5 @@
 'use client';
+import { ActionLoading, LoadingScreen } from '../components/loading-feedback.js';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -1395,6 +1396,7 @@ export default function NotesPage({
 
   return (
     <main className="shell">
+      <ActionLoading active={saving || subjectSaving || savingReaderPdf || aiCleanupBusy || loadingMoreNotes || searchScanBusy || linkScanBusy} label={saving ? 'Saving note…' : subjectSaving ? 'Saving subject…' : savingReaderPdf ? 'Preparing PDF…' : aiCleanupBusy ? 'Cleaning up note…' : 'Loading notes…'} />
       <SiteNavbar notesHref={vaultMode ? '/vault/notes' : '/notes'} showFiles={vaultMode} actions={<ThemeToggle />} />
       {vaultMode && <VaultOfflineQueue ownerId={vaultOwnerId} repoId={vaultRepoId}
         notesApi={notesApi} onSynced={() => load(activeSubject)} />}
@@ -1480,7 +1482,7 @@ export default function NotesPage({
         {vaultMode && searchScanStatus && <p role="status">{searchScanStatus}</p>}
         {error && !noteDialog && <p className="page-error" role="alert">{error}</p>}
         {message && !noteDialog && <p className="form-success" role="status">{message}</p>}
-        {loading ? <div className="empty-state" role="status"><span className="empty-icon">◌</span><h3>Loading notes…</h3><p>Getting your library ready.</p></div>
+        {loading ? <LoadingScreen label="Loading your notes…"/>
           : visibleNotes.length ? <div className="notes-grid">{visibleNotes.map((note, index) => (
             <article className="note-card" key={note.id}>
               <button type="button" className="card-open" onClick={() => setReaderNote(note)} aria-label={`Open note: ${note.heading}`}>

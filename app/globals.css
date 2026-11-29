@@ -1010,3 +1010,18 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .oge-attachment-library select{max-width:100%;font:inherit}.oge-attachment-preview{display:grid;gap:10px}
 .oge-camera-pending{font-size:11px;color:inherit;opacity:.85}
 html[data-theme="dark"] .oge-attachment-picker{background:#202b24;color:#e4ebe6}
+
+/* Consistent loading feedback; animation represents indeterminate work, not measured progress. */
+.oge-loading-screen{min-height:52vh;display:grid;align-content:center;justify-items:center;gap:16px;padding:32px;color:var(--ink,#243629);text-align:center}
+.oge-loading-logo{display:block;width:64px;height:64px;border-radius:16px;background:#faf3e7 url('/oge-pwa-icon.png') center/cover no-repeat}
+.oge-loading-screen strong{font:700 17px var(--display,system-ui)}.oge-loading-screen small{color:var(--muted,#68766b);font:12px system-ui}
+.oge-loading-track{display:block;width:150px;height:4px;background:var(--line,#dfe6df);border-radius:10px;overflow:hidden}
+.oge-loading-track i,.oge-navigation-progress i{display:block;width:40%;height:100%;background:var(--green,#82b493);animation:oge-loading-slide 1.25s ease-in-out infinite}
+.oge-navigation-progress{position:fixed;top:0;left:0;right:0;height:3px;z-index:99999;pointer-events:none;overflow:hidden}
+.oge-action-loading{position:fixed;right:18px;bottom:18px;z-index:99999;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 36px);padding:12px 16px;border:1px solid var(--line,#879b8d);border-radius:12px;background:var(--paper,#f8faf7);color:var(--ink,#253f34);box-shadow:0 6px 24px #0002;pointer-events:none;animation:oge-loading-appear .18s .18s both}
+.oge-action-loading strong,.oge-action-loading small{display:block;font:600 12px system-ui}.oge-action-loading small{font-weight:400;color:var(--muted,#68766b);margin-top:4px}
+.oge-loading-spinner{width:22px;height:22px;flex:none;border:2px solid var(--line,#dfe6df);border-top-color:var(--green,#568565);border-radius:50%;animation:oge-loading-spin .8s linear infinite}
+@keyframes oge-loading-slide{from{transform:translateX(-100%)}to{transform:translateX(350%)}}
+@keyframes oge-loading-spin{to{transform:rotate(360deg)}}@keyframes oge-loading-appear{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.oge-loading-track i,.oge-navigation-progress i,.oge-loading-spinner,.oge-action-loading{animation:none}}
+@media(max-width:600px){.oge-action-loading{bottom:calc(12px + env(safe-area-inset-bottom));right:12px;max-width:calc(100vw - 24px)}}

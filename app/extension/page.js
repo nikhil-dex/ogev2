@@ -1,4 +1,5 @@
 'use client';
+import { ActionLoading } from '../components/loading-feedback.js';
 
 import Link from 'next/link';
 
@@ -64,6 +65,7 @@ export default function ExtensionPage() {
 
   return (
     <main className="shell oge-shell oge-feature-page oge-workflow-page">
+      <ActionLoading active={working || loading} label={working ? 'Updating extension connection…' : 'Checking connection…'}/>
       <SiteNavbar actions={<><Link className="oge-signin" href="/settings">Settings <span aria-hidden="true">↗</span></Link><ThemeToggle /></>} />
       <section className="oge-notes-hero oge-workflow-hero"><div className="oge-eyebrow"><span className="oge-status-dot" /> CAPTURE WHILE YOU BROWSE</div><h1>Save it for <span>later.</span></h1><p className="oge-hero-copy">Use a draggable floating OgeNotes widget on websites to write Notes, save URLs, manage learning playlists when available, and track study time. Your connection token stays in the extension and can be revoked at any time.</p></section>
 

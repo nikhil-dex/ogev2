@@ -1,4 +1,5 @@
 'use client';
+import { ActionLoading } from '../../components/loading-feedback.js';
 import {useState} from 'react';
 export default function AuthorizeExtension({input}) {
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -13,5 +14,5 @@ export default function AuthorizeExtension({input}) {
    window.location.replace(target.href);
   }catch(e){setError(e.message);setBusy(false);}
  }
- return <><button type="button" disabled={busy} onClick={authorize}>{busy?'Connecting…':'Authorize extension'}</button>{error&&<p role="alert">{error}</p>}</>;
+ return <><ActionLoading active={busy} label="Authorizing extension…"/><button type="button" disabled={busy} onClick={authorize}>{busy?'Connecting…':'Authorize extension'}</button>{error&&<p role="alert">{error}</p>}</>;
 }
