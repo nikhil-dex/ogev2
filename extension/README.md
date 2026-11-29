@@ -1,17 +1,17 @@
-# OgeNotes floating study toolbelt
+# OgeFloat — browser study toolbelt
 
-The Chrome Manifest V3 extension now combines the original OgeNotes floating Quick Notes feature with the new Oge tools:
+OgeFloat is the Chrome Manifest V3 companion to [Oge](https://oge.noyau.in). [Download OgeFloat (.zip)](https://oge.noyau.in/downloads/ogefloat.zip) once the maintainer has published the package.
 
 - **Quick Note:** write while browsing. Choose **Quick Notes** (the default) to save to the Quick Notes inbox, or select a subject to save a regular Note in GitHub Vault.
 - **Save URL:** save the current page in Saved Links.
 - **My Links:** view the GitHub, LinkedIn and portfolio URLs saved in Profile, and copy or visit them.
-- A draggable **O** button appears at the bottom right of regular HTTP and HTTPS pages. The existing extension popup remains available for token setup, saving tabs, and profile links.
+- A draggable **O** button appears at the bottom right of regular HTTP and HTTPS pages. The toolbar popup provides direct account sign-in, saving tabs, and profile links.
 
 ## Install and connect
 
-1. In Chrome, visit `chrome://extensions`, turn on Developer mode, and click **Load unpacked**. Select the `extension/` directory of the **Oge** repository.
-2. Sign in to your OgeNotes site and open **Browser Extension**. Generate an extension token.
-3. Open the Chrome extension popup, choose **Connect**, paste the website address and token copied from the Browser Extension page, and click **Save connection**. Approve host permission.
+1. Download and extract the OgeFloat ZIP, or use the repository's `extension/` folder if developing locally.
+2. In Chrome, visit `chrome://extensions`, enable Developer mode, and choose **Load unpacked**. Select the folder containing `manifest.json`.
+3. Open the toolbar popup, select **Account → Sign in to Oge**, approve host permission, and authorize the browser. The default site is `https://oge.noyau.in`. Manual tokens and custom websites are optional advanced settings.
 4. **Reload existing website tabs** to inject the widget, click the floating **O** button, and use **Quick note** or **My links**. The header can be dragged.
 5. For connected Vault accounts, **Quick Notes** captures appear in the Quick Notes inbox; subject-selected captures appear in GitHub Notes. Other accounts use their selected storage. Saved tabs appear in **Saved Links**.
 
@@ -40,7 +40,7 @@ The dropdown is subject-specific: switching subjects starts back at **Default (n
 
 ## Reset the extension
 
-In the toolbar popup, select **Connect → Reset extension** and confirm. This clears only the saved app URL, token and category from Chrome's extension storage, and empties the popup's current profile-link list. It does not remove any server-side notes, subjects or profile links, and it does not revoke the token on the server. For security, revoke an unwanted token from the **Browser Extension** page in OgeNotes before generating a replacement.
+In the toolbar popup, select **Account → Advanced settings → Reset extension** and confirm. This clears only the saved app URL, token and category from Chrome's extension storage, and empties the popup's current profile-link list. It does not remove any server-side notes, subjects or profile links, and it does not revoke the token on the server. For security, revoke an unwanted token from the **Browser Extension** page in OgeNotes before generating a replacement.
 
 ## Moving, resizing and inactivity
 
