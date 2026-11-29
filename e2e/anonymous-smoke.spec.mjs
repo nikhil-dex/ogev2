@@ -191,3 +191,16 @@ test('public legal pages are accessible before sign-in and fit desktop/mobile', 
     expect(sizes.document).toBeLessThanOrEqual(sizes.viewport + 1);
   }
 });
+
+
+test('shared footer stays compact and exposes legal links', async ({ page }) => {
+  await page.goto('/register');
+  const footer = page.locator('footer.oge-site-footer');
+  await expect(footer).toHaveCount(1);
+  await expect(footer.getByText('© 2026 Oge', { exact: true })).toBeVisible();
+  await expect(footer.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy');
+  await expect(footer.getByRole('link', { name: 'Terms of Use' })).toHaveAttribute('href', '/terms');
+  await expect(footer.getByRole('link', { name: 'Support' })).toHaveAttribute('href', '/support');
+  const dimensions = await footer.boundingBox();
+  expect(dimensions?.height).toBeLessThan(100);
+});
