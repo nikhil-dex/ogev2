@@ -222,3 +222,14 @@ test('Oge artwork remains visible in both themes on public headers and footer', 
     }
   }
 });
+
+
+test('mobile workspace dock is never shown on anonymous public routes', async ({ page }) => {
+  for (const path of ['/register', '/privacy', '/terms', '/support']) {
+    await page.goto(path);
+    await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).toHaveCount(0);
+  }
+  await page.goto('/notes');
+  await expect(page).toHaveURL(/\/register$/);
+  await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).toHaveCount(0);
+});
