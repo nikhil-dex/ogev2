@@ -994,4 +994,4 @@ button, a { -webkit-tap-highlight-color: transparent; }
 
 /* Shared Oge artwork; retain existing mark dimensions and layout. */
 .brand-mark.oge-artwork-mark,
-.oge-retro-brand .oge-retro-logo.oge-artwork-mark { background: #faf3e7 url('/favicon.png') center / cover no-repeat; }
+.oge-retro-brand .oge-retro-logo.oge-artwork-mark { background: #faf3e7 url('/oge-favicon.png') center / cover no-repeat; }

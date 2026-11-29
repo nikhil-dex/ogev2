@@ -10,7 +10,7 @@
   "theme_color": "#faf3e7",
   "icons": [
     {
-      "src": "/pwa-icon.png",
+      "src": "/oge-pwa-icon.png",
       "sizes": "any",
       "type": "image/png",
       "purpose": "any"
