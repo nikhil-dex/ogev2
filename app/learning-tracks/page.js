@@ -1,5 +1,6 @@
 'use client';
 import { sessionFetch } from '../../lib/session-api-cache.js';
+import { useSessionViewState, useSessionScroll } from '../components/use-session-view-state.js';
 import { useSessionReadRefresh } from '../components/use-session-read-refresh.js';
 import { ActionLoading, LoadingScreen } from '../components/loading-feedback.js';
 
@@ -20,7 +21,7 @@ export default function LearningTracksPage() {
   const [tracks, setTracks] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [subjectsLoaded, setSubjectsLoaded] = useState(false);
-  const [subjectFilter, setSubjectFilter] = useState('all');
+  const [subjectFilter, setSubjectFilter] = useSessionViewState('tracks:subject', 'all');
   useEffect(() => {
     const subject = new URLSearchParams(window.location.search).get('subject');
     let active = true;
@@ -38,6 +39,7 @@ export default function LearningTracksPage() {
   }, [tracks, subjectFilter]);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  useSessionScroll('tracks', !loading, 'track');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [discovered, setDiscovered] = useState({});
