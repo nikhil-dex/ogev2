@@ -1,7 +1,7 @@
 'use client';
 import {useEffect} from 'react';
 import {usePathname} from 'next/navigation';
-import {clearSessionCache,resetSessionCacheIdentity,verifySessionCacheScope,resumeSessionCache,pauseSessionCache} from '../../lib/session-api-cache.js';
+import {clearSessionCache,markSessionCacheStale,resetSessionCacheIdentity,verifySessionCacheScope,resumeSessionCache,pauseSessionCache} from '../../lib/session-api-cache.js';
 export default function SessionCacheLifecycle(){
  const path=usePathname();
  useEffect(()=>{
@@ -19,7 +19,7 @@ export default function SessionCacheLifecycle(){
   }
   async function refreshVisible(){if(await verifySessionCacheScope())window.dispatchEvent(new Event('oge-session-read-refresh'));}
   function visibility(){if(document.visibilityState==='hidden')pauseSessionCache();else {const expired=resumeSessionCache();if(expired)void refreshVisible();else void verifySessionCacheScope();}}
-  function reconnect(){clearSessionCache();void refreshVisible();}
+  function reconnect(){markSessionCacheStale();void refreshVisible();}
   document.addEventListener('visibilitychange',visibility);
   window.addEventListener('online',reconnect);
   window.addEventListener('pagehide',clear);
