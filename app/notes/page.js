@@ -364,7 +364,7 @@ export default function NotesPage({
     } finally {
       setLoading(false);
     }
-  }, [notesApi, vaultMode, vaultOwnerId, vaultRepoId]);
+  }, [notesApi, vaultMode, vaultOwnerId, vaultRepoId, setActiveSubject]);
 
   // Only refresh the initial list window. Do not replace a reader, editor,
   // or a larger paginated/search result while the user is working.
@@ -387,7 +387,7 @@ export default function NotesPage({
     setTotalVaultNotes(vaultMode ? result.total : null);
     setActiveSubject(current => subjectList.some(subject => subject.slug === current) ? current : subjectList[0]?.slug || '');
     setOfflineReadOnly(false);
-  }, [notesListPath, vaultMode]);
+  }, [notesListPath, vaultMode, setActiveSubject]);
   useSessionReadRefresh(refreshLibrary, notesListPath,
     !loading && !saving && !noteDialog && !readerNote && !subjectSaving &&
     !showSubjectForm && !loadingMoreNotes && !searchScanBusy && !linkScanBusy);
