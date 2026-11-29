@@ -1,1 +1,26 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Connect Oge</title><link rel="stylesheet" href="popup.css"></head><body><main><h1>Connect your Oge account</h1><p id="message">Continue to Oge to sign in and authorize this browser.</p><button id="continue" type="button">Continue to sign in</button></main><script src="account.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connect Oge</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body class="account-page">
+  <main>
+    <header class="brand-header">
+      <img class="mark" src="icons/oge-logo.png" alt="" width="36" height="36">
+      <div class="brand-copy"><strong>Oge</strong><small>Your study workspace</small></div>
+      <span class="header-label">BROWSER</span>
+    </header>
+    <section class="authorization-card" aria-labelledby="accountTitle">
+      <p class="eyebrow">CONNECT YOUR BROWSER</p>
+      <h1 id="accountTitle">Connect your Oge account.</h1>
+      <p id="message" role="status" aria-live="polite">Continue to Oge to sign in and authorize this browser.</p>
+      <button id="continue" type="button">Continue to sign in →</button>
+      <p class="signin-note">You'll authorize your browser through the Oge website.</p>
+    </section>
+  </main>
+  <script src="account.js"></script>
+</body>
+</html>
