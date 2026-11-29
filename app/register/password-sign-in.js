@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { signIn } from 'next-auth/react';
 
-export default function PasswordSignIn() {
+export default function PasswordSignIn({ returnTo = '/' }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -20,7 +20,7 @@ export default function PasswordSignIn() {
         setError('Invalid email or password. You can also sign in with Google or GitHub.');
         return;
       }
-      window.location.assign('/');
+      window.location.assign(returnTo);
     } catch {
       setError('Sign-in unavailable. Please try again.');
     } finally {
