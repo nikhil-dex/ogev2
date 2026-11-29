@@ -23,11 +23,17 @@ export default function LearningTracksPage() {
   const [subjectsLoaded, setSubjectsLoaded] = useState(false);
   const [subjectFilter, setSubjectFilter] = useSessionViewState('tracks:subject', 'all');
   useEffect(() => {
-    const subject = new URLSearchParams(window.location.search).get('subject');
+    const params = new URLSearchParams(window.location.search);
+    const subject = params.get('subject');
+    const track = params.get('track');
     let active = true;
-    Promise.resolve().then(() => { if (active && subject && /^[a-f0-9-]{36}$/i.test(subject)) setSubjectFilter(subject); });
+    Promise.resolve().then(() => {
+      if (!active) return;
+      if (subject && /^[a-f0-9-]{36}$/i.test(subject)) setSubjectFilter(subject);
+      else if (track && /^[a-f0-9-]{36}$/i.test(track)) setSubjectFilter('all');
+    });
     return () => { active = false; };
-  }, []);
+  }, [setSubjectFilter]);
   const [form, setForm] = useState({ title: '', url: '', videosPerDay: '2', totalVideos: '', subjectSlug: '' });
   const scrolledTrack = useRef(null);
   useEffect(() => {
@@ -39,7 +45,7 @@ export default function LearningTracksPage() {
   }, [tracks, subjectFilter]);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
-  useSessionScroll('tracks', !loading, 'track');
+  useSessionScroll('tracks', !loading, 'track,subject');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [discovered, setDiscovered] = useState({});
