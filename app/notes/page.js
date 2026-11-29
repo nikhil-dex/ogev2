@@ -1,5 +1,6 @@
 'use client';
 import { sessionFetch, invalidateSessionCache } from '../../lib/session-api-cache.js';
+import { useSessionViewState, useSessionScroll } from '../components/use-session-view-state.js';
 import { useSessionReadRefresh } from '../components/use-session-read-refresh.js';
 import { ActionLoading, LoadingScreen } from '../components/loading-feedback.js';
 
@@ -55,16 +56,17 @@ export default function NotesPage({
   const [searchScanBusy, setSearchScanBusy] = useState(false);
   const [searchScanStatus, setSearchScanStatus] = useState('');
   const searchScanRef = useRef(null);
-  const [activeSubject, setActiveSubject] = useState('');
+  const [activeSubject, setActiveSubject] = useSessionViewState(notesApi + ':activeSubject', '');
   const [playlistFilter, setPlaylistFilter] = useState(null);
   const currentPlaylistFilter = playlistFilter?.subjectSlug === activeSubject ? playlistFilter : null;
-  const [query, setQuery] = useState('');
-  const [globalSearch, setGlobalSearch] = useState(false);
-  const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [pinnedOnly, setPinnedOnly] = useState(false);
-  const [selectedTag, setSelectedTag] = useState('');
-  const [sortOrder, setSortOrder] = useState('latest');
+  const [query, setQuery] = useSessionViewState(notesApi + ':query', '');
+  const [globalSearch, setGlobalSearch] = useSessionViewState(notesApi + ':globalSearch', false);
+  const [favoritesOnly, setFavoritesOnly] = useSessionViewState(notesApi + ':favoritesOnly', false);
+  const [pinnedOnly, setPinnedOnly] = useSessionViewState(notesApi + ':pinnedOnly', false);
+  const [selectedTag, setSelectedTag] = useSessionViewState(notesApi + ':selectedTag', '');
+  const [sortOrder, setSortOrder] = useSessionViewState(notesApi + ':sortOrder', 'latest');
   const [loading, setLoading] = useState(true);
+  useSessionScroll(notesApi, !loading, 'note');
   const [offlineReadOnly, setOfflineReadOnly] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -326,7 +328,7 @@ export default function NotesPage({
       const linkId = vaultMode
         ? new URLSearchParams(window.location.search).get('note') : null;
       const direct = findLinkedVaultNote(linkId, loadedNotes);
-      setActiveSubject((current) => preferredSubject || direct?.subjectSlug || current || defaultSubject);
+      setActiveSubject((current) => preferredSubject || direct?.subjectSlug || (subjectList.some(subject => subject.slug === current) ? current : defaultSubject));
       if (direct && openedDeepLinkRef.current !== direct.id) {
         // The link must open the Note itself, not just switch to its
         // subject or show its card in the library.
@@ -351,7 +353,7 @@ export default function NotesPage({
       if (cached) {
         setSubjects(cached.subjects);
         setNotes(cached.notes);
-        setActiveSubject((current) => preferredSubject || current || cached.subjects[0]?.slug || '');
+        setActiveSubject((current) => preferredSubject || (cached.subjects.some(subject => subject.slug === current) ? current : cached.subjects[0]?.slug || ''));
         setNextNotesCursor(null);
         setTotalVaultNotes(null);
         setOfflineReadOnly(true);
@@ -615,7 +617,6 @@ export default function NotesPage({
   });
 
   function openNewNote(subjectId = activeSubject) {
-    listReadEpoch.current++;
     if (!subjectId) {
       // The Notes editor requires a subject, but the action must remain
       // clickable and explain what is missing instead of silently disabling.
@@ -626,6 +627,7 @@ export default function NotesPage({
       return;
     }
     cancelGeminiReview();
+    listReadEpoch.current++;
     const generation = ++hybridGenerationRef.current;
     setNewDraftId('');
     setHybridReady(!hybridDrafts || offlineReadOnly || !navigator.onLine);
@@ -662,7 +664,6 @@ export default function NotesPage({
   }
 
   function editNote(note) {
-    listReadEpoch.current++;
     cancelGeminiReview();
     const generation = ++hybridGenerationRef.current;
     setHybridReady(!hybridDrafts || offlineReadOnly || !navigator.onLine);
