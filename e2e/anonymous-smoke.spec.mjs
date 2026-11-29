@@ -171,3 +171,81 @@ test('client-supplied nonce cannot select the server CSP nonce', async ({ reques
   expect(effectiveNonce).not.toBe(attackerNonce);
   expect(result.headers()['content-security-policy']).toBeUndefined();
 });
+
+
+test('public legal pages are accessible before sign-in and fit desktop/mobile', async ({ page }) => {
+  await page.goto('/register');
+  const legalNav = page.getByRole('navigation', { name: 'Legal and support' });
+  for (const [name, path] of [['Privacy Policy', '/privacy'], ['Terms of Use', '/terms'], ['Support', '/support']]) {
+    await expect(legalNav.getByRole('link', { name })).toHaveAttribute('href', path);
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(200);
+    expect(new URL(page.url()).pathname).toBe(path);
+    expect(response.headers()['x-content-type-options']).toBe('nosniff');
+    await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Legal and support' })).toBeVisible();
+    const sizes = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+    }));
+    expect(sizes.document).toBeLessThanOrEqual(sizes.viewport + 1);
+  }
+});
+
+
+test('shared footer stays compact and exposes legal links', async ({ page }) => {
+  await page.goto('/register');
+  const footer = page.locator('footer.oge-site-footer');
+  await expect(footer).toHaveCount(1);
+  await expect(footer.getByText('© 2026 Oge', { exact: true })).toBeVisible();
+  await expect(footer.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy');
+  await expect(footer.getByRole('link', { name: 'Terms of Use' })).toHaveAttribute('href', '/terms');
+  await expect(footer.getByRole('link', { name: 'Support' })).toHaveAttribute('href', '/support');
+  const dimensions = await footer.boundingBox();
+  expect(dimensions?.height).toBeLessThan(100);
+});
+
+
+test('Oge artwork remains visible in both themes on public headers and footer', async ({ page }) => {
+  await page.goto('/register');
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((value) => localStorage.setItem('theme', value), theme);
+    for (const path of ['/register', '/privacy']) {
+      await page.goto(path);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      const marks = page.locator('header .oge-artwork-mark, footer .oge-artwork-mark');
+      await expect(marks).toHaveCount(2);
+      for (const mark of await marks.all()) {
+        await expect(mark).toBeVisible();
+        await expect(mark).toHaveCSS('background-image', /url\(.*oge-favicon\.png.*\)/);
+      }
+    }
+  }
+});
+
+
+test('mobile workspace dock is never shown on anonymous public routes', async ({ page }) => {
+  for (const path of ['/register', '/privacy', '/terms', '/support']) {
+    await page.goto(path);
+    await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).toHaveCount(0);
+  }
+  await page.goto('/notes');
+  await expect(page).toHaveURL(/\/register$/);
+  await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).toHaveCount(0);
+});
+
+
+test('explicit light theme survives navigation, remount and reload', async ({ page }) => {
+  await page.goto('/privacy');
+  await page.evaluate(() => localStorage.setItem('theme', 'dark'));
+  await page.reload();
+  await page.getByRole('button', { name: 'Switch to light mode' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.getByRole('navigation', { name: 'Legal and support' }).getByRole('link', { name: 'Terms of Use' }).click();
+  await expect(page).toHaveURL(/\/terms$/);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.getByRole('button', { name: 'Switch to dark mode' })).toBeVisible();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('light');
+});

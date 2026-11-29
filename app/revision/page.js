@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import SiteFooter from '../components/site-footer';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import SiteNavbar from '../components/site-navbar';
@@ -106,7 +107,7 @@ export default function RevisionPage() {
 
         {error && <p className="oge-form-error" role="alert">{error}</p>}{message && <p className="oge-form-success" role="status">{message}</p>}
       </section>
-      <footer className="oge-footer"><Link className="oge-brand oge-footer-brand" href="/"><span className="oge-brand-mark">O</span><span>OgeNotes</span></Link><span>Recall beats rereading.</span><Link href="/revision-history">Revision history ↗</Link></footer>
+      <SiteFooter><Link href="/revision-history">Revision history</Link></SiteFooter>
     </main>
   );
 }

@@ -1,23 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useAppearanceTheme } from './use-appearance-theme.js';
 
 export default function ThemeToggle() {
-  const [theme, setTheme] = useState('dark');
-
-  useEffect(() => {
-    const stored = localStorage.getItem('theme');
-    const nextTheme = stored === 'light' || stored === 'dark' ? stored : 'dark';
-    Promise.resolve().then(() => setTheme(nextTheme));
-    document.documentElement.dataset.theme = nextTheme;
-    localStorage.setItem('theme', nextTheme);
-  }, []);
+  const [theme, setTheme] = useAppearanceTheme();
 
   function toggleTheme() {
-    const nextTheme = theme === 'dark' ? 'light' : 'dark';
-    setTheme(nextTheme);
-    document.documentElement.dataset.theme = nextTheme;
-    localStorage.setItem('theme', nextTheme);
+    setTheme(theme === 'dark' ? 'light' : 'dark');
   }
 
   return (

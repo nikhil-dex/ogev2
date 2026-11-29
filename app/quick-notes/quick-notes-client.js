@@ -3,6 +3,7 @@ import { sessionFetch } from '../../lib/session-api-cache.js';
 import { useSessionReadRefresh } from '../components/use-session-read-refresh.js';
 
 import Link from 'next/link';
+import SiteFooter from '../components/site-footer';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ThemeToggle from '../components/theme-toggle';
 
@@ -77,7 +78,7 @@ export default function QuickNotesClient({ apiPath = '/api/quick-notes' }) {
   return (
     <main className="shell oge-shell oge-feature-page">
       <header className="oge-topbar">
-        <Link className="oge-brand" href="/"><span className="oge-brand-mark">O</span><span>OgeNotes</span></Link>
+        <Link className="oge-brand" href="/"><span className="oge-brand-mark oge-artwork-mark" aria-hidden="true" /><span>OgeNotes</span></Link>
         <nav className="oge-nav" aria-label="Main navigation"><Link href="/">Home</Link><Link href={vaultBacked ? "/vault/notes" : "/notes"}>Notes</Link>{vaultBacked && <Link href="/files">My Files</Link>}<Link href="/news">News</Link></nav>
         <div className="oge-top-actions"><Link className="oge-signin" href="/settings">Settings ↗</Link><ThemeToggle /></div>
       </header>
@@ -126,10 +127,7 @@ export default function QuickNotesClient({ apiPath = '/api/quick-notes' }) {
           </div>
         </section>
       </section>
-      <footer className="oge-footer">
-        <Link className="oge-brand oge-footer-brand" href="/"><span className="oge-brand-mark">O</span><span>OgeNotes</span></Link>
-        <span>Capture it before you forget.</span><Link href="/">Home ↗</Link>
-      </footer>
+      <SiteFooter />
     </main>
   );
 }

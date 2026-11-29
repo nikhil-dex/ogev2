@@ -104,6 +104,10 @@ Replace the file and redeploy whenever publishing an extension update.
 
 ## Privacy and account access
 
+[Privacy Policy](https://oge.noyau.in/privacy) · [Terms of Use](https://oge.noyau.in/terms) · [Support](https://oge.noyau.in/support)
+
+Maintainers should configure a public-facing support mailbox using `OGE_SUPPORT_EMAIL` and review the policies against their actual deployment and data retention practices before relying on them as legal notices.
+
 Use the [Browser Extension management page](https://oge.noyau.in/extension) to inspect or revoke extension authorization. OgeFloat needs access to ordinary web pages to render its floating toolbelt. It sends user-initiated captures and supported learning actions to the configured Oge service; do not share connection tokens. Keep database, OAuth and GitHub App credentials server-side.
 
 ## Project status
