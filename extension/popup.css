@@ -1,42 +1,102 @@
-:root{color-scheme:light;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#17251b;background:#f8faf7}*{box-sizing:border-box}body{width:320px;margin:0;background:#f8faf7}main{padding:17px}header{display:flex;align-items:center;gap:10px;margin-bottom:18px}.mark{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#82b493;color:#102018;font-weight:900;font-size:20px}header strong,header small{display:block}header strong{font-size:15px}header small{margin-top:2px;color:#68766b;font-size:11px}label{display:block;margin:12px 0 5px;font-size:11px;font-weight:700;color:#566459}input{width:100%;padding:10px;border:1px solid #d7e0d7;border-radius:8px;background:white;color:#17251b;font:12px system-ui;outline:none}input:focus{border-color:#548463}button{width:100%;margin-top:12px;padding:11px;border:1px solid #568565;border-radius:8px;background:#82b493;color:#102018;font-size:12px;font-weight:750;cursor:pointer}button:disabled{opacity:.6;cursor:wait}button.secondary{margin-top:8px;background:transparent;color:#315b3d}.divider{height:1px;margin:17px 0;background:#dfe6df}#status{min-height:18px;margin:12px 0 4px;color:#315b3d;font-size:11px;line-height:1.5}#status.error{color:#b42318}.foot{display:block;color:#7b877e;font-size:10px;line-height:1.5}
-
-
-/* OgeNotes extension toolbelt; tools remain in a bottom navigation strip. */
-body{width:360px}
-main{min-height:330px;display:flex;flex-direction:column;padding:17px}
-header{order:0;margin-bottom:10px}
-.tool-panel{order:1;flex:1;min-height:175px;animation:oge-slide-in .18s ease}
-.tool-panel[hidden]{display:none}
-.toolbelt{order:4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px 0 2px;margin-top:12px;border-top:1px solid #dfe6df}
-.toolbelt .tool{margin:0;min-width:0;padding:10px 5px;font-size:11px;background:transparent;color:#465a4c;border-color:transparent}
-.toolbelt .tool span{display:block;font-size:19px;line-height:1.2;margin-bottom:5px}
-.toolbelt .tool.active{background:#e4f1e7;color:#245b38;border-color:#95c2a1}
-#status{order:3;margin:10px 0 0;min-height:16px}
-.tool-panel .hint{display:block;margin-top:14px;color:#748275;font-size:10px;line-height:1.55}
-.panel-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:12px 0 14px}
-.panel-heading strong,.panel-heading small{display:block}
-.panel-heading strong{font-size:14px}
-.panel-heading small{margin-top:4px;color:#718073;font-size:11px}
-button.icon-button{width:33px;height:33px;margin:0;padding:5px;font-size:18px;background:transparent}
-.links-list{display:grid;gap:10px}
-.link-item{border:1px solid #dce6dd;border-radius:10px;padding:12px;display:grid;gap:11px;background:#fff}
-.link-details{display:grid;gap:5px;min-width:0}
-.link-details strong{font-size:12px}
-.link-address{font-size:11px;color:#6f7c72;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.link-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.link-actions button{margin:0}
-button.mini-button{padding:8px;font-size:11px}
-.empty{font-size:12px;color:#6f7c72;line-height:1.5;margin:14px 0}
-@keyframes oge-slide-in{from{opacity:.4;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-@media(prefers-reduced-motion:reduce){.tool-panel{animation:none}}
-
-/* Local extension reset: separate destructive control from Save connection. */
-.connection-reset{margin-top:18px;padding-top:14px;border-top:1px solid #dfe6df}
-.connection-reset strong{display:block;font-size:12px;color:#8f3028}
-.connection-reset small{display:block;margin-top:7px;color:#718073;font-size:10px;line-height:1.6}
-button.danger{background:#fff6f5;border-color:#d8a09b;color:#9d2c26}
-button.danger:hover{background:#ffedea}
-
-header img.mark{display:block;flex:none;object-fit:cover;background:#faf3e7;border-radius:10px}
-
-button[aria-busy="true"]::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-2px;border:2px solid #568565;border-top-color:transparent;border-radius:50%;animation:oge-extension-spin .8s linear infinite}@keyframes oge-extension-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){button[aria-busy="true"]::before{animation:none}}
+:root {
+  color-scheme: light;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --canvas: #f7f5ef;
+  --surface: #fffefa;
+  --ink: #222b25;
+  --muted: #686f66;
+  --line: #dedfd6;
+  --accent: #315c45;
+  --accent-hover: #254b36;
+  --soft: #e9eee5;
+  --danger: #9b342e;
+  color: var(--ink);
+  background: var(--canvas);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--canvas); }
+body.popup { width: 360px; }
+main { padding: 20px; }
+.popup main { display: flex; flex-direction: column; min-height: 340px; }
+header { display: flex; align-items: center; gap: 11px; }
+.brand-header { order: 0; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+header img.mark { display: block; width: 36px; height: 36px; flex: none; object-fit: cover; background: #f7eddf; border: 1px solid #e5ddd0; border-radius: 10px; }
+.brand-copy { flex: 1; min-width: 0; }
+header strong, header small { display: block; }
+header strong { font-size: 17px; letter-spacing: -.04em; font-weight: 760; }
+header small { color: var(--muted); font-size: 11px; margin-top: 2px; }
+.header-label { color: var(--muted); font-size: 9px; letter-spacing: .12em; font-weight: 650; }
+.tool-panel { order: 1; flex: 1; min-height: 175px; padding-top: 19px; animation: oge-slide-in .16s ease-out; }
+.eyebrow { color: var(--muted); font-size: 9px; font-weight: 750; letter-spacing: .12em; line-height: 1.5; margin: 0 0 6px; }
+h1 { margin: 0; color: var(--ink); font-size: 26px; letter-spacing: -.045em; font-weight: 680; line-height: 1.18; }
+.section-intro { margin-bottom: 18px; }
+.section-intro > p:not(.eyebrow), .panel-heading p:not(.eyebrow) { color: var(--muted); font-size: 12px; line-height: 1.55; margin: 7px 0 0; }
+label { display: block; margin: 15px 0 6px; font-size: 11px; font-weight: 680; }
+.optional { margin-left: 4px; color: var(--muted); font-size: 10px; font-weight: 400; }
+input { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; }
+input::placeholder { color: #8a9187; }
+button { width: 100%; margin-top: 11px; padding: 11px 13px; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent); color: #fff; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; transition: background .15s, border-color .15s; }
+button:hover { background: var(--accent-hover); }
+button:disabled { opacity: .58; cursor: wait; }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid #638b70; outline-offset: 3px; }
+button.secondary { background: transparent; color: var(--ink); border-color: var(--line); }
+button.secondary:hover { background: var(--soft); }
+#saveTab, #signInExtension { min-height: 44px; }
+#saveTab span, #signInExtension span { margin-left: 5px; }
+.hint, .signin-note { display: block; color: var(--muted); font-size: 11px; line-height: 1.55; margin: 10px 0 0; }
+.signin-note { text-align: center; }
+.account-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.account-line { display: flex; align-items: center; gap: 11px; padding: 13px; }
+.account-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; color: var(--accent); background: var(--soft); }
+.account-icon svg { width: 20px; height: 20px; }
+.account-copy { flex: 1; min-width: 0; }
+.account-copy .eyebrow { display: block; font-size: 8px; margin: 0 0 3px; }
+#accountState { margin: 0; font-size: 12px; font-weight: 650; overflow-wrap: anywhere; }
+.connection-badge { display: inline-flex; align-items: center; gap: 5px; border-radius: 5px; padding: 4px 6px; background: var(--soft); color: var(--muted); font-size: 9px; font-weight: 650; flex: none; }
+.connection-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.connection-badge.connected { color: var(--accent); }
+.origin-line { display: flex; align-items: center; gap: 7px; padding: 9px 13px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+.origin-line svg { width: 14px; height: 14px; flex: none; }
+#connectionOrigin { overflow-wrap: anywhere; font-weight: 500; }
+details { margin-top: 17px; border-top: 1px solid var(--line); }
+summary { display: flex; align-items: center; justify-content: space-between; list-style: none; padding: 13px 1px 0; color: var(--muted); font-size: 11px; font-weight: 650; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); margin: 0 4px 3px 0; }
+details[open] summary::after { transform: rotate(225deg); margin-bottom: -3px; }
+.advanced-body { padding-top: 3px; }
+.connection-reset { margin-top: 16px; padding-top: 15px; border-top: 1px solid var(--line); }
+.connection-reset strong { display: block; font-size: 12px; color: var(--danger); }
+.connection-reset small { display: block; color: var(--muted); font-size: 10px; line-height: 1.55; margin-top: 7px; }
+button.danger { background: transparent; border-color: #d6b7b0; color: var(--danger); }
+button.danger:hover { background: #f7e8e4; }
+.toolbelt{order:4; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 16px; padding: 10px 0 0; border-top: 1px solid var(--line); }
+.toolbelt .tool { margin: 0; padding: 8px 4px; min-width: 0; border: 1px solid transparent; background: transparent; color: var(--muted); font-size: 10px; font-weight: 600; }
+.toolbelt .tool svg { display: block; width: 19px; height: 19px; margin: 0 auto 5px; }
+.toolbelt .tool:hover, .toolbelt .tool.active { background: var(--soft); color: var(--accent); }
+#status { order: 3; color: var(--accent); margin: 10px 0 0; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+#status:empty { display: none; }
+#status.error { color: var(--danger); }
+.panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 16px; }
+button.icon-button { width: 34px; height: 34px; margin: 0; padding: 4px; font-size: 18px; color: var(--ink); background: transparent; border-color: var(--line); }
+.links-list { display: grid; gap: 9px; }
+.link-item { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 10px; background: var(--surface); }
+.link-details { display: grid; gap: 4px; min-width: 0; }
+.link-details strong { font-size: 12px; }
+.link-address { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.link-actions button { margin: 0; }
+button.mini-button { padding: 8px; font-size: 11px; }
+.empty { font-size: 12px; color: var(--muted); line-height: 1.55; margin: 12px 0; }
+button[aria-busy="true"]::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 8px; vertical-align: -2px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: oge-extension-spin .8s linear infinite; }
+@keyframes oge-extension-spin { to { transform: rotate(360deg); } }
+@keyframes oge-slide-in { from { opacity: .55; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+body.account-page { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
+.account-page main { width: min(100%, 440px); padding: 0; }
+.account-page .brand-header { border: 0; padding: 0 0 24px; }
+.authorization-card { padding: clamp(22px, 5vw, 34px); border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: 0 10px 40px #252b2210; }
+.authorization-card h1 { font-size: clamp(24px, 5vw, 32px); }
+.authorization-card #message { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 12px 0 18px; }
+.authorization-card button { min-height: 46px; font-size: 13px; }
+.authorization-card .signin-note { margin-top: 14px; }
+@media(prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
