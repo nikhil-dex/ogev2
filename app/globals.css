@@ -995,3 +995,18 @@ button, a { -webkit-tap-highlight-color: transparent; }
 /* Shared Oge artwork; retain existing mark dimensions and layout. */
 .brand-mark.oge-artwork-mark,
 .oge-retro-brand .oge-retro-logo.oge-artwork-mark { background: #faf3e7 url('/oge-favicon.png') center / cover no-repeat; }
+
+/* Note attachments: reader-only controls, usable on mobile and desktop. */
+.oge-note-attachment{margin:14px 0;min-width:0}
+.oge-note-attachment img,.oge-attachment-preview img{display:block;max-width:100%;max-height:70vh;object-fit:contain;border-radius:10px;margin:0 auto}
+.oge-attachment-placeholder{display:grid;gap:6px;place-items:center;width:100%;min-height:100px;padding:16px;border:1px dashed #879b8d;border-radius:10px;background:transparent;color:inherit;cursor:pointer}
+.oge-attachment-placeholder span{font-size:24px}.oge-attachment-placeholder small{opacity:.75}
+.oge-attachment-actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.oge-attachment-picker{position:sticky;bottom:0;margin:16px 0;padding:14px;border:1px solid #879b8d;border-radius:12px;background:var(--surface,#f8faf7);color:#253f34;box-shadow:0 5px 20px #0002}
+.oge-attachment-picker-title{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.oge-attachment-actions button,.oge-attachment-actions a,.oge-attachment-picker button{font:inherit;padding:8px 12px;border:1px solid #879b8d;border-radius:8px;background:transparent;color:inherit;text-decoration:none;cursor:pointer;min-height:40px}
+.oge-attachment-picker button:disabled,.oge-attachment-actions button:disabled{opacity:.5;cursor:default}
+.oge-attachment-library{display:grid;gap:8px;max-height:220px;overflow:auto}
+.oge-attachment-library select{max-width:100%;font:inherit}.oge-attachment-preview{display:grid;gap:10px}
+.oge-camera-pending{font-size:11px;color:inherit;opacity:.85}
+html[data-theme="dark"] .oge-attachment-picker{background:#202b24;color:#e4ebe6}
