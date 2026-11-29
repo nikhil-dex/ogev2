@@ -74,3 +74,22 @@ test('existing custom connection remains intact until explicitly replaced',async
  assert.deepEqual(local,{});
  assert.deepEqual(session,{});
 });
+
+test('account popup displays the appropriate connection controls',async()=>{
+ const local={},session={};
+ let ui=await mount(local,session);
+ assert.equal(ui.node('accountHeading').textContent,'Welcome to Oge.');
+ assert.equal(ui.node('connectionBadge').textContent,'Signed out');
+ assert.equal(ui.node('signInExtension').hidden,false);
+ assert.equal(ui.node('signOutExtension').hidden,true);
+ Object.assign(local,{baseUrl:'https://oge.noyau.in',token:'oge_'+'a'.repeat(45),extensionAccount:{name:'Study account',storage:'github'}});
+ ui=await mount(local,session);
+ assert.equal(ui.node('accountHeading').textContent,'Your workspace.');
+ assert.equal(ui.node('accountState').textContent,'Study account · github');
+ assert.equal(ui.node('connectionBadge').textContent,'Connected');
+ assert.equal(ui.node('signInExtension').textContent,'Reconnect account →');
+ assert.equal(ui.node('signOutExtension').hidden,false);
+ await ui.node('signOutExtension').handlers.click();
+ assert.equal(ui.node('connectionBadge').textContent,'Signed out');
+ assert.equal(ui.node('signOutExtension').hidden,true);
+});
