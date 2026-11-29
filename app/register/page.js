@@ -12,7 +12,8 @@ export const dynamic = 'force-dynamic';
 export default async function RegisterPage({ searchParams }) {
   const session = await auth();
   const query = await searchParams;
-  if (session?.user?.id) redirect('/');
+  const resume = typeof query?.extensionReturn === 'string' && /^\/extension\/authorize\?[^#]*$/.test(query.extensionReturn) ? query.extensionReturn : '/';
+  if (session?.user?.id) redirect(resume);
 
   return (
     <main className="oge-register-page oge-retro-login">
@@ -69,16 +70,16 @@ export default async function RegisterPage({ searchParams }) {
               {query?.error && <p role="alert" className="oge-password-error">Sign-in could not be completed. Check that your provider account has a verified email and try again.</p>}
 
               <div className="oge-social-login-options">
-                <form action={signInWithGoogle}>
+                <form action={signInWithGoogle}><input type="hidden" name="extensionReturn" value={resume} />
                   <button className="oge-google-button" type="submit"><span className="oge-google-g" aria-hidden="true">G</span> Continue with Google <span aria-hidden="true">↗</span></button>
                 </form>
-                <form action={signInWithGitHub}>
+                <form action={signInWithGitHub}><input type="hidden" name="extensionReturn" value={resume} />
                   <button className="oge-google-button oge-github-login-button" type="submit"><span className="oge-github-login-mark" aria-hidden="true">GH</span> Continue with GitHub <span aria-hidden="true">↗</span></button>
                 </form>
               </div>
 
               <p className="oge-login-separator"><span>OR USE YOUR OGEnotes PASSWORD</span></p>
-              <PasswordSignIn />
+              <PasswordSignIn returnTo={resume} />
               <p className="oge-register-footnote">By continuing, you agree to use OgeNotes in accordance with its privacy and service terms.</p>
             </div>
             <div className="oge-retro-auth-bottom"><span>TAKE NOTES. MAKE MEMORIES.</span><span aria-hidden="true">✳</span><span>YOU BELONG HERE.</span></div>

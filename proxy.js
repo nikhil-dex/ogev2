@@ -29,16 +29,20 @@ export default auth((request) => {
   // CSP telemetry is sent without a user session and must not redirect to sign-in.
   if (pathname === '/api/csp-report' && request.method === 'POST') return secure(NextResponse.next());
   // The extension endpoint uses a separately validated bearer token, not cookie auth.
-  if (pathname === '/api/extension/save-link' || pathname === '/api/extension/profile-links' || pathname === '/api/extension/quick-note' || pathname === '/api/extension/vault-note' || pathname === '/api/extension/vault-quick-note' || pathname === '/api/extension/subjects' || pathname === '/api/extension/notes' || pathname === '/api/extension/learning-track' || pathname === '/api/extension/learning-note') return secure(NextResponse.next());
+  if (pathname === '/api/extension/authorize-exchange' || pathname === '/api/extension/save-link' || pathname === '/api/extension/profile-links' || pathname === '/api/extension/quick-note' || pathname === '/api/extension/vault-note' || pathname === '/api/extension/vault-quick-note' || pathname === '/api/extension/subjects' || pathname === '/api/extension/notes' || pathname === '/api/extension/learning-track' || pathname === '/api/extension/learning-note') return secure(NextResponse.next());
   if (requiresSameOriginCheck(request) && !isSameOriginRequest(request)) {
     return secure(NextResponse.json({ error: 'Cross-origin request blocked.' }, { status: 403, headers: { 'Cache-Control': 'no-store' } }));
   }
   const isPublic = PUBLIC_PATHS.has(pathname);
   if (!request.auth && !isPublic) {
-    return secure(NextResponse.redirect(new URL('/register', request.nextUrl.origin)));
+    const login = new URL('/register', request.nextUrl.origin);
+    if (pathname === '/extension/authorize') login.searchParams.set('extensionReturn', pathname + request.nextUrl.search);
+    return secure(NextResponse.redirect(login));
   }
   if (request.auth && pathname === '/register') {
-    return secure(NextResponse.redirect(new URL('/', request.nextUrl.origin)));
+    const resume = request.nextUrl.searchParams.get('extensionReturn');
+    const target = resume && /^\/extension\/authorize\?[^#]*$/.test(resume) ? resume : '/';
+    return secure(NextResponse.redirect(new URL(target, request.nextUrl.origin)));
   }
   if (request.method === 'GET' && !pathname.startsWith('/api/')) return nextWithNonce(request);
   return secure(NextResponse.next());

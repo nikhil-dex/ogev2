@@ -53,7 +53,7 @@ async function ensureHostPermission(origin) {
 }
 async function loadSettings() {
   const [saved, draft] = await Promise.all([
-    chrome.storage.local.get(['baseUrl', 'token', 'category']),
+    chrome.storage.local.get(['baseUrl', 'token', 'category', 'extensionAccount']),
     chrome.storage.session.get(draftKeys),
   ]);
   activeConnection = saved.baseUrl && saved.token ? { origin:saved.baseUrl, token:saved.token } : null;
@@ -62,6 +62,7 @@ async function loadSettings() {
   if (saved.category) categoryInput.value = saved.category;
   if (!saved.baseUrl || !saved.token) showTool('connect');
   else if (touched.size || draftKeys.some(key => Object.hasOwn(draft,key))) showTool('connect');
+  $('accountState').textContent = activeConnection ? (saved.extensionAccount?.name || 'Connected account') + ' · ' + (saved.extensionAccount?.storage || 'Connected') : 'Not connected';
   loadingSettings = false;
 }
 function getConnection(useDraft = false) {
@@ -180,6 +181,25 @@ $('toolLinks').addEventListener('click', () => {
   void loadProfileLinks();
 });
 $('toolConnect').addEventListener('click', () => showTool('connect'));
+$('signInExtension').addEventListener('click', async () => {
+  try {
+    const origin = normalizeBase(baseUrl.value);
+    if (!await ensureHostPermission(origin)) throw new Error('Allow access to your Oge website first.');
+    await chrome.tabs.create({url:chrome.runtime.getURL('account.html') + '#' + encodeURIComponent(origin)});
+    status('Complete sign-in in the opened tab.');
+  } catch(error) { status(error.message, true); }
+});
+$('signOutExtension').addEventListener('click', async () => {
+  if (!window.confirm('Sign out of this extension?')) return;
+  try {
+    await chrome.storage.local.remove(['baseUrl','token','extensionAccount']);
+    await clearConnectionDraft();
+    activeConnection = null;
+    tokenInput.value = '';
+    $('accountState').textContent = 'Not connected';
+    status('Signed out of this extension. Your website session is unchanged.');
+  } catch(error) { status(error.message,true); }
+});
 $('refreshLinks').addEventListener('click', () => void loadProfileLinks());
 
 $('saveSettings').addEventListener('click', async () => {

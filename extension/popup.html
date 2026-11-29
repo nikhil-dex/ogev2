@@ -12,7 +12,7 @@
     <nav class="toolbelt" aria-label="Extension tools">
       <button class="tool active" id="toolSave" type="button" aria-controls="savePanel" aria-expanded="true"><span aria-hidden="true">✎</span> Save tab</button>
       <button class="tool" id="toolLinks" type="button" aria-controls="linksPanel" aria-expanded="false"><span aria-hidden="true">↗</span> My links</button>
-      <button class="tool" id="toolConnect" type="button" aria-controls="connectPanel" aria-expanded="false"><span aria-hidden="true">⚙</span> Connect</button>
+      <button class="tool" id="toolConnect" type="button" aria-controls="connectPanel" aria-expanded="false"><span aria-hidden="true">⚙</span> Account</button>
     </nav>
     <section id="savePanel" class="tool-panel" aria-label="Save current tab">
       <label for="category">Category (optional)</label>
@@ -32,9 +32,13 @@
       <label for="baseUrl">Oge website address</label>
       <input id="baseUrl" type="url" placeholder="Enter your Oge website URL" autocomplete="url" spellcheck="false">
       <small class="hint">Copy the website address and connection token from your Oge Browser Extension page. Unsaved fields are kept while you switch tabs.</small>
+      <p id="accountState" role="status">Not connected</p>
+      <button id="signInExtension" type="button">Sign in to Oge</button>
+      <button id="signOutExtension" class="secondary" type="button">Sign out</button>
+      <details><summary>Advanced · manual token</summary>
       <label for="token">Extension token</label>
       <input id="token" type="password" placeholder="Paste your extension token" autocomplete="off" spellcheck="false">
-      <button id="saveSettings" class="secondary" type="button">Save connection</button>
+      <button id="saveSettings" class="secondary" type="button">Save connection</button></details>
       <div class="connection-reset">
         <strong>Reset this extension</strong>
         <small>Clear the saved app URL, extension token, and category from this browser. Your notes and profile links stay safe.</small>
