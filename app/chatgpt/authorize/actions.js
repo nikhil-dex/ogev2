@@ -11,6 +11,7 @@ export async function authorizeChatGPT(formData) {
   const session = await auth();
   if (!session?.user?.id) redirect('/register');
   const callback = new URL(request.redirectUri);
+  callback.searchParams.set('iss', config.origin);
   if (request.state) callback.searchParams.set('state', request.state);
   if (formData.get('decision') !== 'allow') {
     callback.searchParams.set('error', 'access_denied');
