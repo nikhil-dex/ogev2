@@ -106,3 +106,24 @@ test('an authorization error on revalidation removes the cached snapshot',async(
  assert.equal((await cache.fetch(path,{}, {force:true})).status,401);
  assert.equal((await cache.fetch(path,{}, {stale:true})).status,401);
 });
+
+test('dictionary and Customs cache only their approved list and word requests',async()=>{
+ const ttl=path=>readPolicy(new URL(path,origin));
+ assert.equal(ttl('/api/vault/customs'),600000);
+ assert.equal(ttl('/api/vault/customs?refresh=true'),0);
+ assert.equal(ttl('/api/vault/customs?file=a.pdf'),0);
+ assert.equal(ttl('/api/word-meaning?word=resilient'),1800000);
+ assert.equal(ttl('/api/word-meaning?word=resilient&word=other'),0);
+ assert.equal(ttl('/api/word-meaning?word=two+words'),0);
+ assert.equal(ttl('/api/gemini-key'),0);
+ assert.equal(ttl('/api/auth/session'),0);
+ let calls=0;
+ const cache=createSessionApiCache({origin,request:async()=>json(++calls)});
+ const read=async path=>(await (await cache.fetch(path)).json()).n;
+ assert.equal(await read('/api/word-meaning?word=resilient'),1);
+ assert.equal(await read('/api/word-meaning?word=curious'),2);
+ assert.equal(await read('/api/word-meaning?word=resilient'),1);
+ assert.equal(await read('/api/vault/customs'),3);
+ cache.invalidate('/api/vault/customs');
+ assert.equal(await read('/api/vault/customs'),4);
+});
