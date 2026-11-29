@@ -89,7 +89,9 @@ From the repository root on macOS or Linux:
 
 ```bash
 mkdir -p public/downloads
-(cd extension && zip -r ../public/downloads/ogefloat.zip . -x '*.DS_Store' '__MACOSX/*' 'README.md')
+rm -f public/downloads/ogefloat.zip
+(cd extension && zip -r ../public/downloads/ogefloat.zip manifest.json popup.html popup.css popup.js account.html account.js service-worker.js content.js icons -x '*.DS_Store')
+unzip -l public/downloads/ogefloat.zip
 ```
 
 The archive must contain `manifest.json` at its root, alongside its runtime scripts, HTML, CSS and icons. Package only the extension directory. Never include secrets or environment files.
