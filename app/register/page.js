@@ -3,7 +3,7 @@ import { auth } from '../../auth.js';
 import { redirect } from 'next/navigation';
 import { signInWithGoogle, signInWithGitHub } from './actions.js';
 import PasswordSignIn from './password-sign-in.js';
-import { LegalLinks } from '../components/legal-layout';
+import SiteFooter from '../components/site-footer';
 
 import { publicEntryMetadata } from '../../lib/site-metadata.js';
 
@@ -86,7 +86,7 @@ export default async function RegisterPage({ searchParams }) {
             <div className="oge-retro-auth-bottom"><span>TAKE NOTES. MAKE MEMORIES.</span><span aria-hidden="true">✳</span><span>YOU BELONG HERE.</span></div>
           </section>
         </div>
-        <footer className="oge-retro-page-footer"><span>© 2026 OGENOTES</span><LegalLinks /><span>BUILT FOR WHAT&apos;S NEXT ✳</span></footer>
+        <SiteFooter compact />
       </div>
     </main>
   );
