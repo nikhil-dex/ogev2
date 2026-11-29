@@ -29,19 +29,22 @@
       <small class="hint">Copy a URL or open it in a new browser tab. Update links in your OgeNotes Profile.</small>
     </section>
     <section id="connectPanel" class="tool-panel" aria-label="Connection settings" hidden>
-      <label for="baseUrl">Oge website address</label>
-      <input id="baseUrl" type="url" placeholder="Enter your Oge website URL" autocomplete="url" spellcheck="false">
-      <small class="hint">Copy the website address and connection token from your Oge Browser Extension page. Unsaved fields are kept while you switch tabs.</small>
+      <small class="hint">Sign in with your Oge account. No website address or token is needed for the default service.</small>
+      <p class="hint">Connecting to <strong id="connectionOrigin">https://oge.noyau.in</strong></p>
       <p id="accountState" role="status">Not connected</p>
       <button id="signInExtension" type="button">Sign in to Oge</button>
       <button id="signOutExtension" class="secondary" type="button">Sign out</button>
-      <details><summary>Advanced · manual token</summary>
+      <details id="advancedConnection"><summary>Advanced · custom website or manual token</summary>
+      <label for="baseUrl">Oge website address</label>
+      <input id="baseUrl" type="url" value="https://oge.noyau.in" autocomplete="url" spellcheck="false">
+      <small class="hint">Use a custom origin only for another trusted Oge installation. Unsaved fields are retained while switching tabs.</small>
+      <button id="useDefaultWebsite" class="secondary" type="button">Use official Oge website</button>
       <label for="token">Extension token</label>
       <input id="token" type="password" placeholder="Paste your extension token" autocomplete="off" spellcheck="false">
       <button id="saveSettings" class="secondary" type="button">Save connection</button></details>
       <div class="connection-reset">
         <strong>Reset this extension</strong>
-        <small>Clear the saved app URL, extension token, and category from this browser. Your notes and profile links stay safe.</small>
+        <small>Clear the saved connection and category, and return to the official Oge website. Your notes and profile links stay safe.</small>
         <button id="resetExtension" class="danger" type="button">Reset extension</button>
         <small>Resetting here does not revoke the token on the server. To revoke it, use the Browser Extension page in OgeNotes.</small>
       </div>
