@@ -1,8 +1,9 @@
 'use client';
 import { sessionFetch } from '../../lib/session-api-cache.js';
+import { useSessionReadRefresh } from '../components/use-session-read-refresh.js';
 import { ActionLoading } from '../components/loading-feedback.js';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import SiteNavbar from '../components/site-navbar';
 
 async function readResponse(response) {
@@ -32,12 +33,15 @@ export default function SavedLinksPage() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
+  const readEpoch = useRef(0);
   const loadLinks = useCallback(async () => {
+    const epoch = ++readEpoch.current;
     setLoading(true);
     setError('');
     try {
       const response = await sessionFetch('/api/saved-links', { cache: 'no-store' });
       const data = await readResponse(response);
+      if (epoch !== readEpoch.current) return;
       setStorage(response.headers.get('X-Oge-Saved-Links-Storage') || '');
       setLinks(Array.isArray(data) ? data : []);
     } catch (err) {
@@ -52,6 +56,17 @@ export default function SavedLinksPage() {
     Promise.resolve().then(() => { if (active) void loadLinks(); });
     return () => { active = false; };
   }, [loadLinks]);
+
+  const refreshLinks = useCallback(async () => {
+    if (loading || saving || busyId || formOpen) return;
+    const epoch = readEpoch.current;
+    const response = await sessionFetch('/api/saved-links', { cache: 'no-store' }, { force: true });
+    const data = await readResponse(response);
+    if (epoch !== readEpoch.current) return;
+    setStorage(response.headers.get('X-Oge-Saved-Links-Storage') || '');
+    setLinks(Array.isArray(data) ? data : []);
+  }, [loading, saving, busyId, formOpen]);
+  useSessionReadRefresh(refreshLinks, '/api/saved-links');
 
   const categories = useMemo(() => [...new Set(links.map((link) => String(link.category || '').trim()).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })), [links]);
@@ -98,6 +113,7 @@ export default function SavedLinksPage() {
   async function submitForm(event) {
     event.preventDefault();
     if (saving) return;
+    readEpoch.current++;
     setSaving(true);
     setError('');
     setMessage('');
@@ -128,6 +144,7 @@ export default function SavedLinksPage() {
   }
 
   async function copyLink(link) {
+    readEpoch.current++;
     setBusyId(link.id);
     setMessage('');
     setError('');
@@ -143,6 +160,7 @@ export default function SavedLinksPage() {
 
   async function deleteLink(link) {
     if (!window.confirm('Delete “' + link.title + '”? This cannot be undone.')) return;
+    readEpoch.current++;
     setBusyId(link.id);
     setError('');
     setMessage('');
@@ -161,6 +179,7 @@ export default function SavedLinksPage() {
     const index = links.findIndex((item) => item.id === link.id);
     const target = index + direction;
     if (index < 0 || target < 0 || target >= links.length || busyId) return;
+    readEpoch.current++;
     const reordered = [...links];
     [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
     setLinks(reordered.map((item, order) => ({ ...item, order })));
