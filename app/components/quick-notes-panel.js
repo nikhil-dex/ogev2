@@ -3,7 +3,7 @@ import { useSessionReadRefresh } from './use-session-read-refresh.js';
 import { sessionFetch } from '../../lib/session-api-cache.js';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import SiteNavbar from './site-navbar';
 
 async function readResponse(response) {
@@ -62,17 +62,21 @@ export default function QuickNotesPanel({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const readEpoch = useRef(0);
+  const deleting = useRef(0);
 
   const loadNotes = useCallback(async (silent = false) => {
+    if (silent && deleting.current) return;
+    const epoch = ++readEpoch.current;
     if (!silent) setLoading(true);
-    setError('');
+    if (!silent) setError('');
     try {
       const data = await readResponse(await sessionFetch(apiPath, { cache: 'no-store' }, { stale: !silent, force: silent }));
-      setNotes(Array.isArray(data) ? data : []);
+      if (epoch === readEpoch.current) setNotes(Array.isArray(data) ? data : []);
     } catch (err) {
-      setError(err.message || 'Could not load Quick Notes.');
+      if (!silent && epoch === readEpoch.current) setError(err.message || 'Could not load Quick Notes.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [apiPath]);
   useEffect(() => { Promise.resolve().then(() => { void loadNotes(); }); }, [loadNotes]);
@@ -80,6 +84,8 @@ export default function QuickNotesPanel({
 
   async function deleteNote(note) {
     if (!window.confirm('Delete "' + titleOf(note.content) + '"? This cannot be undone.')) return;
+    readEpoch.current++;
+    deleting.current++;
     setError('');
     setMessage('');
     try {
@@ -90,7 +96,7 @@ export default function QuickNotesPanel({
       setMessage('Quick Note deleted.');
     } catch (err) {
       setError(err.message || 'Could not delete this Quick Note.');
-    }
+    } finally { deleting.current--; }
   }
   const visibleNotes = fullPage ? notes : notes.slice(0, 3);
 
