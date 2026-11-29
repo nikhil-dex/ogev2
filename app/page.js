@@ -16,7 +16,7 @@ import { vaultNotesAvailable, vaultCaptureAvailable } from '../lib/oge-vault-wor
 const modules = [
   { number: '01', group: 'LEARN', title: 'Notes', description: 'Organize ideas, study material, and everything worth keeping.', href: '/notes', icon: '▤', featured: true },
   { number: '02', group: 'COLLECT', title: 'Saved Links', description: 'Keep useful websites, tools, and references close.', href: '/saved-links', icon: '↗' },
-  { number: '03', group: 'CAPTURE', title: 'Browser Extension', description: 'Bring useful links into your knowledge space.', href: '/extension', icon: '⬡' },
+  { number: '03', group: 'CAPTURE', title: 'Browser Extension', description: 'Capture notes, save pages, and track your learning as you browse.', href: '/extension', icon: '⬡' },
   { number: '04', group: 'HISTORY', title: 'Revision History', description: 'Return to recent study activity and previous revisions.', href: '/revision-history', icon: '◷' },
   { number: '05', group: 'REVIEW', title: 'Revision', description: 'Focus on recall and revisit what you have learned.', href: '/revision', icon: '↻' },
 ];
@@ -27,7 +27,7 @@ export default async function HomePage() {
   const session = await auth();
   if (!session?.user?.id) redirect('/register');
   const db = await getDatabase();
-  const account = await db.collection('users').findOne({ googleSub: session.user.id }, { projection: { onboardingComplete: 1, vault: 1, notesStorage: 1, homeModules: 1, optionalFeatures: 1 } });
+  const account = await db.collection('users').findOne({ googleSub: session.user.id }, { projection: { onboardingComplete: 1, vault: 1, notesStorage: 1, homeModules: 1, optionalFeatures: 1, extensionTokenHash: 1, extensionTokenExpiresAt: 1 } });
   if (!account?.onboardingComplete) redirect('/onboarding');
   // Once GitHub Notes is enabled for a connected owner, the main Notes card
   // should open the actual GitHub-backed editor, not the older MongoDB UI.
@@ -38,6 +38,8 @@ export default async function HomePage() {
       : vaultNotesReady ? '/vault/notes' : '/notes';
   const captureReady = vaultCaptureAvailable(account);
   const homeModules = parseHomeModules(account.homeModules);
+  // A valid account token is not proof that the extension is installed in this browser.
+  const extensionAuthorized = Boolean(account.extensionTokenHash && new Date(account.extensionTokenExpiresAt).getTime() > Date.now());
   const showNews = optionalFeatureEnabled(account.optionalFeatures, 'news');
   const showDictionary = optionalFeatureEnabled(account.optionalFeatures, 'dictionary');
   // Home's Quick Notes widget must share the signed user's selected storage.
@@ -125,11 +127,12 @@ export default async function HomePage() {
         </div>
         <div className="hub-grid oge-module-grid">
           {visibleModules.map((item) => (
-            <Link key={item.href} className={item.featured ? 'hub-card oge-module-card hub-card-featured' : 'hub-card oge-module-card'} href={item.href === '/notes' ? notesHref : item.href}>
+            <Link key={item.href} className={item.featured ? 'hub-card oge-module-card hub-card-featured' : item.href === '/extension' ? 'hub-card oge-module-card oge-home-extension-card' : 'hub-card oge-module-card'} href={item.href === '/notes' ? notesHref : item.href}>
               <div className="oge-module-card-top"><span className="oge-module-icon" aria-hidden="true">{item.icon}</span><span className="hub-card-kicker">{item.number} · {item.group}</span></div>
               <h3>{item.title} <span aria-hidden="true">↗</span></h3>
               <p>{item.description}</p>
-              <span className="hub-card-link">Open {item.title} <span aria-hidden="true">→</span></span>
+              {item.href === '/extension' && <span className="oge-extension-home-state"><span className={extensionAuthorized ? 'oge-extension-state-dot active' : 'oge-extension-state-dot'} aria-hidden="true" />{extensionAuthorized ? 'Account authorized' : 'Sign in to connect'}</span>}
+              <span className="hub-card-link">{item.href === '/extension' ? (extensionAuthorized ? 'Manage extension' : 'Set up extension') : 'Open ' + item.title} <span aria-hidden="true">→</span></span>
             </Link>
           ))}
         </div>
