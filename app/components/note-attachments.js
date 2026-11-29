@@ -1,4 +1,5 @@
 'use client';
+import { ActionLoading } from './loading-feedback.js';
 
 import { useEffect, useRef, useState } from 'react';
 import { markdownHtml } from '../../lib/markdown.js';
@@ -122,6 +123,7 @@ export default function NoteAttachments({ note, notesApi, onSaved, disabled = fa
   }
 
   return <div className="oge-note-attachments">
+    <ActionLoading active={busy} label={progress || 'Preparing image…'}/>
     {cameraBlocks(note.answer).map((block,index) => block.kind === 'text' ?
       <div key={index} dangerouslySetInnerHTML={{__html:markdownHtml(block.text)}} /> :
       <figure className="oge-note-attachment" key={block.slot.start}>

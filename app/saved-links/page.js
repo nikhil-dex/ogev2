@@ -1,4 +1,5 @@
 'use client';
+import { ActionLoading } from '../components/loading-feedback.js';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import SiteNavbar from '../components/site-navbar';
@@ -182,6 +183,7 @@ export default function SavedLinksPage() {
 
   return (
     <main className="shell saved-links-shell">
+      <ActionLoading active={saving || Boolean(pendingLinkId) || loading} label={saving ? 'Saving link…' : loading ? 'Loading saved links…' : 'Updating saved links…'}/>
       <SiteNavbar showFiles={storage === 'github'} notesHref={storage === 'github' ? '/vault/notes' : '/notes'} />
       <section className="saved-links-hero">
         <div>

@@ -38,3 +38,5 @@ button.danger{background:#fff6f5;border-color:#d8a09b;color:#9d2c26}
 button.danger:hover{background:#ffedea}
 
 header img.mark{display:block;flex:none;object-fit:cover;background:#faf3e7;border-radius:10px}
+
+button[aria-busy="true"]::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-2px;border:2px solid #568565;border-top-color:transparent;border-radius:50%;animation:oge-extension-spin .8s linear infinite}@keyframes oge-extension-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){button[aria-busy="true"]::before{animation:none}}

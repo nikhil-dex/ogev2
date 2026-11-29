@@ -1,4 +1,5 @@
 'use client';
+import { ActionLoading, LoadingScreen } from '../components/loading-feedback.js';
 
 import { useCallback, useEffect, useState } from 'react';
 import SiteNavbar from '../components/site-navbar';
@@ -293,6 +294,7 @@ export default function LearningTracksPage() {
     } catch { setError('Clipboard unavailable. Copy the video title and link manually.'); }
   }
   return <main className="shell oge-shell"><SiteNavbar />
+    <ActionLoading active={busy} label="Updating learning track…"/>
     <section className={styles.hero}>
       <span className="oge-section-kicker">LEARNING TRACKS</span>
       <h1>Make playlists into <span>progress.</span></h1>
@@ -312,7 +314,7 @@ export default function LearningTracksPage() {
         <div className={styles.head}><h2>Your tracks</h2><button type="button" onClick={load} disabled={loading || busy}>Refresh</button></div>
         {error && <p role="alert" className={styles.error}>{error}</p>}
         {message && <p role="status">{message}</p>}
-        {loading && <p>Loading tracks…</p>}
+        {loading && <LoadingScreen label="Loading learning tracks…"/>}
         {!loading && tracks.length === 0 && <p>No tracks yet. Add your first playlist.</p>}
         <label>Filter by subject <select value={subjectFilter} onChange={e => setSubjectFilter(e.target.value)}><option value="all">All subjects</option><option value="">Unassigned</option>{subjects.map(subject => <option key={subject.slug} value={subject.slug}>{subject.name}</option>)}</select></label>
         {tracks.filter(track => subjectFilter === 'all' || subjectFilter === (subjects.some(subject => subject.slug === track.subjectSlug) ? track.subjectSlug : '')).map((track) => {
