@@ -1,61 +1,111 @@
-# OgeNotes
+# Oge
 
-OgeNotes is the production-focused evolution of the existing `ogenotes` study-notes application. The goal is to preserve the original app's visual design and reuse its working code selectively, while adding the agreed dashboard features and a secure multi-user architecture.
+**A personal study and knowledge workspace.** Capture ideas, organize notes, collect resources and turn learning into a daily habit.
 
-## Project principles
+[Open Oge](https://oge.noyau.in) · [OgeFloat browser extension](#ogefloat--browser-extension) · [Development](#local-development)
 
-1. **Reuse before rewriting:** inspect `ogenotes`, identify reusable pages, components, styles, utilities, and working features, then port only what OgeNotes needs.
-2. **Preserve the original design:** keep the same visual language, layout, responsive behavior, and interaction patterns.
-3. **Keep the repositories separate:** `ogenotes` is the reference project and must not be modified as part of this work. All changes belong in `oge`.
-4. **Secure multi-user data:** use Google sign-in and store application data in the project owner's MongoDB Atlas database, with server-enforced per-user access controls.
-5. **No file storage in the initial release:** do not implement PDF uploads, image/file attachments, Google Drive, Vercel Blob, or another file-storage integration.
+## Your workspace
 
-## Home dashboard scope
+| Module | What it does |
+| --- | --- |
+| Notes | Organize study material by subject, tag, pin and revisit notes. |
+| Quick Notes | Capture short notes from OgeFloat without interrupting your browsing. |
+| AirNotes | Keep personal writing and longer ideas in a separate space. |
+| Saved Links | Collect useful websites and references. |
+| Learning Tracks | Turn YouTube playlists into daily study targets, track progress and link lesson notes. |
+| Revision & History | Review your learning and revisit previous note versions. |
+| My Files & Custom Pages | Access files and custom HTML, PDF and image resources in a connected GitHub Vault. |
+| News & Dictionary | Optional tools for staying informed and looking up words. |
 
-The dashboard will provide access to:
+Choose the modules that appear on your homepage in Settings. Availability depends on your selected storage, connection and the features enabled by your Oge deployment.
 
-- Notes
-- AirNotes
-- Quick Notes
-- Saved Links
-- Browser Extension
-- Revision History
-- Dictionary
-- News
-- Revision
+## OgeFloat — browser extension
 
-During registration, users can optionally select news interests. They can change these interests later in settings. Users who skip this step should still receive a general news feed.
+**Capture while you browse.** OgeFloat is a Chrome Manifest V3 extension with a floating study toolbelt and a separate toolbar popup.
 
-## Roadmap
+[**Download OgeFloat (.zip)**](https://oge.noyau.in/downloads/ogefloat.zip)
 
-See [ROADMAP.md](./ROADMAP.md) for the phased implementation plan, release gates, and acceptance criteria.
+> Manual installation (beta): OgeFloat is distributed as a ZIP, not yet through the Chrome Web Store. The download becomes available once the maintainer publishes the packaged file to the Oge website.
 
-## Current status
+- Write Quick Notes or save and append to subject Notes.
+- Save the current website, access profile links and use a study timer.
+- Track YouTube playlist progress and capture lesson notes when Learning Tracks is enabled.
 
-The dashboard, Google sign-in scaffolding, news-interest onboarding, and MongoDB foundation are merged into `main`. The core-workspace milestone is on `implementation/notes-module`: it adds owner-scoped Notes, Quick Notes, AirNotes, and Saved Links APIs/workspaces, plus initial Revision/Revision History, personalized News, Dictionary, and a Manifest V3 browser-extension MVP. The extension uses a revocable 90-day token; a manual Chrome smoke test and runtime multi-account isolation tests are still required. It includes bounded request bodies, URL validation, tags, favorites, owner-scoped review scheduling, and previous-version snapshots. This is a first implementation, not full parity with every advanced feature in `ogenotes`; multi-account security tests and live app validation remain required. See [ROADMAP.md](./ROADMAP.md) and [Google OAuth setup](./docs/GOOGLE_AUTH_SETUP.md).
+### Install in Chrome
 
-## Security and configuration
+1. Download the OgeFloat ZIP and extract it into a permanent folder.
+2. Open `chrome://extensions` in Chrome and turn on **Developer mode**.
+3. Click **Load unpacked** and select the extracted folder containing `manifest.json`.
+4. Pin OgeFloat to your toolbar, open **Account → Sign in to Oge**, and authorize your browser.
+5. Reload any open website tabs to see the floating toolbelt.
 
-- Never commit secrets, OAuth credentials, database connection strings, session secrets, or production environment files.
-- Keep database access and privileged operations on the server.
-- Do not deploy publicly until the release gates in `ROADMAP.md` have passed.
+The extension defaults to `https://oge.noyau.in`. You do not need to enter a website URL or copy a token for normal sign-in. Advanced settings support trusted alternative Oge installations and manual tokens.
 
-## Customs library (personal GitHub Vault)
+For updates, extract the new ZIP into the same folder, reload OgeFloat in Chrome's extension manager, and refresh open website tabs. See the [extension guide](./extension/README.md) for more details.
 
-Each user can create a **`customs/`** folder at the root of their own private `ogenotes-vault` GitHub repository and commit HTML, PDF or image files to it. No change to the OgeV2 application source repository is needed.
+## Storage and architecture
 
-After signing in with their connected GitHub Vault, the OgeV2 homepage displays a **Customs** module. Opening it scans the Vault repository and lists supported top-level files (.html, .htm, .pdf, .png, .jpg, .jpeg, .webp, .gif, .avif) on the Customs page. Clicking a file opens it in a new tab through an authenticated, read-only OgeV2 endpoint. Files are not published from the app's `public/` directory.
+Oge supports two storage modes, subject to deployment configuration:
 
-The module remains visible to connected GitHub Vault users even if their `customs/` folder does not exist. An empty folder must contain at least one committed file to be present in Git, such as a `.gitkeep`; otherwise Git does not track it. Files above 10 MiB and unsupported formats are not displayed. HTML previews run with a restricted sandbox; some external resources or scripts may not work. The browser must be signed in to view the files.
+- **MongoDB:** account-scoped app data and notes managed by the server.
+- **GitHub Vault:** connected users store committed Notes and supported files in their own private GitHub repository. MongoDB supports account metadata, indexes and temporary drafts rather than permanent committed Vault Note bodies.
 
-## Indexed Customs module
+Session-scoped navigation caching reduces repeated data requests; explicit saves and account-specific access remain separate. Offline support is limited to supported cached reads and draft flows, not unrestricted offline synchronization.
 
-For users with GitHub Vault selected and connected, OgeV2 shows a **Customs** module on the home screen even if their personal GitHub Vault repository has no `customs/` folder yet. It is hidden from MongoDB-only and disconnected accounts. Open Customs to scan for files. The first visit creates a MongoDB **metadata-only index** linked to your own Vault repo; the app never copies the file bytes into MongoDB. Scans are refreshed after approximately 60 seconds or instantly with **Refresh files**. If the folder is absent, the Customs page explains how to create it at the root of your private `ogenotes-vault` repository.
+| Layer | Technology |
+| --- | --- |
+| Application | Next.js (App Router), React, JavaScript |
+| Authentication | Auth.js with Google and GitHub OAuth |
+| Database | MongoDB |
+| Personal Vault | GitHub App integration |
+| Browser companion | Chrome Manifest V3 |
+| Quality checks | Node.js tests, ESLint, Playwright, GitHub Actions |
 
-## GitHub Vault study, offline read fallback and backup
+## Local development
 
-On the `feature/vault-study-reliability` branch, GitHub Vault owners with the Notes preview enabled can use `/vault/study` for recall sessions and spaced-repetition due dates, or `/vault/history` to view recent committed GitHub revisions and restore a chosen prior version. Ratings, next-review times and review counts live in MongoDB **without note bodies**. Current Notes remain GitHub-owned.
+Prerequisites: Node.js 20.9+, npm, MongoDB and configured OAuth credentials.
 
-Recently fetched Vault Notes can be viewed from a small, 24-hour, tab-scoped `sessionStorage` copy when a later GitHub read fails. The app switches to read-only mode instead of pretending the offline copy can be saved directly to GitHub. This is not a full offline PWA, and no pending offline edits are silently replayed.
+```bash
+git clone https://github.com/nikhil-dex/ogev2.git
+cd ogev2
+npm ci
+cp .env.example .env.local
+npm run dev
+```
 
-`/vault/backup` summarizes the currently committed repository tree and links to the complete native GitHub ZIP download. It includes a **manual** recovery guide. Full Oge-managed ZIP restore and independent verification of a downloaded ZIP are still pending.
+Open [http://localhost:3000](http://localhost:3000). Fill in the required values in `.env.local` before using sign-in or database-backed features. Use [.env.example](./.env.example) for feature flags and [Google OAuth setup](./docs/GOOGLE_AUTH_SETUP.md) for configuration guidance.
+
+```bash
+npm run lint
+npm test
+npm run build
+```
+
+For browser tests, install the Playwright browsers and use the repository's documented test environment.
+
+### Package OgeFloat for distribution
+
+From the repository root on macOS or Linux:
+
+```bash
+mkdir -p public/downloads
+(cd extension && zip -r ../public/downloads/ogefloat.zip . -x '*.DS_Store' '__MACOSX/*' 'README.md')
+```
+
+The archive must contain `manifest.json` at its root, alongside its runtime scripts, HTML, CSS and icons. Package only the extension directory. Never include secrets or environment files.
+
+Commit `public/downloads/ogefloat.zip` and redeploy the website. Next.js serves files in `public/` without the `public` prefix, so the stable public download address is:
+
+`https://oge.noyau.in/downloads/ogefloat.zip`
+
+Replace the file and redeploy whenever publishing an extension update.
+
+## Privacy and account access
+
+Use the [Browser Extension management page](https://oge.noyau.in/extension) to inspect or revoke extension authorization. OgeFloat needs access to ordinary web pages to render its floating toolbelt. It sends user-initiated captures and supported learning actions to the configured Oge service; do not share connection tokens. Keep database, OAuth and GitHub App credentials server-side.
+
+## Project status
+
+Oge is under active development. The hosted application is available at [oge.noyau.in](https://oge.noyau.in); feature availability and production validation depend on deployment configuration. OgeFloat is a manually installed beta extension. Automated tests do not substitute for signed-in browser and production integration testing.
+
+See [ROADMAP.md](./ROADMAP.md) for the historical implementation milestones and release gates.
