@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import SiteFooter from '../components/site-footer';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import SiteNavbar from '../components/site-navbar';
@@ -113,7 +114,7 @@ export default function RevisionHistoryPage() {
           </> : <div className="oge-empty-state"><span>↶</span><h3>Select a version</h3><p>Choose a saved version from the list to preview it here.</p></div>}
         </article>
       </section>
-      <footer className="oge-footer"><Link className="oge-brand oge-footer-brand" href="/"><span className="oge-brand-mark">O</span><span>OgeNotes</span></Link><span>Every edit tells a story.</span><Link href="/revision">Start revision ↗</Link></footer>
+      <SiteFooter><Link href="/revision">Start revision</Link></SiteFooter>
     </main>
   );
 }
