@@ -994,7 +994,9 @@ button, a { -webkit-tap-highlight-color: transparent; }
 
 /* Shared Oge artwork; retain existing mark dimensions and layout. */
 .brand-mark.oge-artwork-mark,
-.oge-retro-brand .oge-retro-logo.oge-artwork-mark { background: #faf3e7 url('/oge-favicon.png') center / cover no-repeat; }
+.oge-brand-mark.oge-artwork-mark,
+.oge-retro-brand .oge-retro-logo.oge-artwork-mark,
+.oge-site-footer-mark.oge-artwork-mark { background: #faf3e7 url('/oge-favicon.png') center / contain no-repeat; flex-shrink: 0; border: 1px solid #d8cdbb; }
 
 /* Note attachments: reader-only controls, usable on mobile and desktop. */
 .oge-note-attachment{margin:14px 0;min-width:0}
