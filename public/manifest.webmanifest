@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "OgeNotes",
+  "short_name": "Oge",
+  "description": "Your personal knowledge and learning workspace.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#faf3e7",
+  "theme_color": "#faf3e7",
+  "icons": [
+    {
+      "src": "/pwa-icon.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
