@@ -1,4 +1,5 @@
 'use client';
+import { useSessionReadRefresh } from './use-session-read-refresh.js';
 import { sessionFetch } from '../../lib/session-api-cache.js';
 
 import Link from 'next/link';
@@ -62,8 +63,8 @@ export default function QuickNotesPanel({
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
-  const loadNotes = useCallback(async () => {
-    setLoading(true);
+  const loadNotes = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError('');
     try {
       const data = await readResponse(await sessionFetch(apiPath, { cache: 'no-store' }));
@@ -75,6 +76,7 @@ export default function QuickNotesPanel({
     }
   }, [apiPath]);
   useEffect(() => { Promise.resolve().then(() => { void loadNotes(); }); }, [loadNotes]);
+  useSessionReadRefresh(loadNotes, apiPath);
 
   async function deleteNote(note) {
     if (!window.confirm('Delete "' + titleOf(note.content) + '"? This cannot be undone.')) return;

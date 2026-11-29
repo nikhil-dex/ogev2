@@ -1,4 +1,6 @@
 'use client';
+import { sessionFetch } from '../../lib/session-api-cache.js';
+import { useSessionReadRefresh } from '../components/use-session-read-refresh.js';
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
@@ -29,11 +31,11 @@ export default function QuickNotesClient({ apiPath = '/api/quick-notes' }) {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError('');
     try {
-      const data = await readJson(await fetch(apiPath, { cache: 'no-store' }));
+      const data = await readJson(await sessionFetch(apiPath, { cache: 'no-store' }));
       setNotes(Array.isArray(data) ? data : []);
     } catch (err) {
       setError(err.message || 'Could not load Quick Notes.');
@@ -42,6 +44,7 @@ export default function QuickNotesClient({ apiPath = '/api/quick-notes' }) {
     }
   }, [apiPath]);
   useEffect(() => { Promise.resolve().then(() => { void load(); }); }, [load]);
+  useSessionReadRefresh(load, apiPath);
 
   const selected = notes.find(note => note.id === selectedId) || null;
   function select(note) {
@@ -54,7 +57,7 @@ export default function QuickNotesClient({ apiPath = '/api/quick-notes' }) {
     setError('');
     setMessage('');
     try {
-      await readJson(await fetch(apiPath + '?id=' + encodeURIComponent(selected.id) +
+      await readJson(await sessionFetch(apiPath + '?id=' + encodeURIComponent(selected.id) +
         (vaultBacked ? '&sha=' + encodeURIComponent(selected.sha || '') : ''),
       { method: 'DELETE' }));
       setSelectedId('');

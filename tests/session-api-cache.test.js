@@ -46,3 +46,11 @@ test('return after external activity expires the cache',async()=>{
  await cache.fetch('/api/subjects');cache.pause();time=10000;cache.resume();await cache.fetch('/api/subjects');assert.equal(calls,1);
  cache.pause();time=26000;cache.resume();await cache.fetch('/api/subjects');assert.equal(calls,2);
 });
+
+test('force refresh deduplicates concurrent readers',async()=>{
+ let calls=0,release;
+ const cache=createSessionApiCache({origin,request:async()=>{calls++;return new Promise(r=>{release=r;});}});
+ const a=cache.fetch('/api/quick-notes',{}, {force:true});
+ const b=cache.fetch('/api/quick-notes',{}, {force:true});
+ release(json(1));assert.equal((await (await a).json()).n,1);assert.equal((await (await b).json()).n,1);assert.equal(calls,1);
+});

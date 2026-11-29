@@ -1,5 +1,5 @@
 'use client';
-import { sessionFetch } from '../../lib/session-api-cache.js';
+import { sessionFetch, invalidateSessionCache } from '../../lib/session-api-cache.js';
 import { ActionLoading, LoadingScreen } from '../components/loading-feedback.js';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -1400,7 +1400,7 @@ export default function NotesPage({
       <ActionLoading active={saving || subjectSaving || savingReaderPdf || aiCleanupBusy || loadingMoreNotes || searchScanBusy || linkScanBusy} label={saving ? 'Saving note…' : subjectSaving ? 'Saving subject…' : savingReaderPdf ? 'Preparing PDF…' : aiCleanupBusy ? 'Cleaning up note…' : 'Loading notes…'} />
       <SiteNavbar notesHref={vaultMode ? '/vault/notes' : '/notes'} showFiles={vaultMode} actions={<ThemeToggle />} />
       {vaultMode && <VaultOfflineQueue ownerId={vaultOwnerId} repoId={vaultRepoId}
-        notesApi={notesApi} onSynced={() => load(activeSubject)} />}
+        notesApi={notesApi} onSynced={() => { invalidateSessionCache(notesApi); return load(activeSubject); }} />}
       {vaultMode && <nav aria-label="GitHub Vault study tools" className="oge-settings-data-actions">
         <Link className="oge-settings-secondary-link" href="/vault/study">Revision &amp; Study ↻</Link>
         <Link className="oge-settings-secondary-link" href="/vault/history">GitHub Note History ◷</Link>
