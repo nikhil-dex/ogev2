@@ -1025,3 +1025,30 @@ html[data-theme="dark"] .oge-attachment-picker{background:#202b24;color:#e4ebe6}
 @keyframes oge-loading-spin{to{transform:rotate(360deg)}}@keyframes oge-loading-appear{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.oge-loading-track i,.oge-navigation-progress i,.oge-loading-spinner,.oge-action-loading{animation:none}}
 @media(max-width:600px){.oge-action-loading{bottom:calc(12px + env(safe-area-inset-bottom));right:12px;max-width:calc(100vw - 24px)}}
+
+
+/* Extension module: use the existing workspace theme in both light and dark modes. */
+.oge-home-extension-card .oge-extension-home-state{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:11px;line-height:1.4;margin:-5px 0 14px}
+.oge-extension-state-dot{width:7px;height:7px;flex:none;border:1px solid currentColor;border-radius:50%}
+.oge-extension-state-dot.active{background:currentColor;color:var(--accent,var(--ink));border-color:currentColor}
+.oge-extension-hub{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.oge-extension-management{min-width:0;display:grid;gap:16px}
+.oge-extension-hub .oge-extension-instructions h2,.oge-extension-hub .oge-extension-card h2{margin:10px 0 14px}
+.oge-extension-hub .oge-extension-steps li{min-width:0}
+.oge-extension-hub .oge-extension-steps li a.oge-primary-link{display:inline-flex;margin-top:6px;max-width:100%;white-space:normal;background:var(--paper);color:var(--ink);border-color:var(--line)}
+.oge-extension-hub .oge-extension-steps li a.oge-primary-link:hover,.oge-extension-hub .oge-extension-steps li a.oge-primary-link:focus-visible{background:var(--paper);color:var(--ink);border-color:var(--green)}
+.oge-extension-hub .oge-extension-steps li a.oge-primary-link:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.oge-extension-hub .oge-extension-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.oge-extension-hub .oge-extension-actions button{max-width:100%;white-space:normal}
+.oge-extension-advanced{border-top:1px solid var(--line);margin-top:20px;padding-top:14px}
+.oge-extension-advanced summary{font-size:12px;font-weight:700;color:var(--ink);cursor:pointer}
+.oge-extension-advanced>.oge-muted{font-size:12px;line-height:1.7;margin:12px 0}
+.oge-extension-advanced summary:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+.oge-extension-capabilities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.oge-extension-capabilities>div{border:1px solid var(--line);border-radius:10px;padding:13px;background:var(--paper);min-width:0}
+.oge-extension-capabilities strong,.oge-extension-capabilities span{display:block;overflow-wrap:anywhere}
+.oge-extension-capabilities strong{color:var(--ink);font-size:12px}
+.oge-extension-capabilities span{font-size:11px;color:var(--muted);line-height:1.6;margin-top:5px}
+.oge-extension-domain{overflow-wrap:anywhere}
+@media(max-width:700px){.oge-extension-hub{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:380px){.oge-extension-capabilities{grid-template-columns:minmax(0,1fr)}}

@@ -1,6 +1,6 @@
 import { auth } from '../../../auth.js';
 import { getDatabase } from '../../../lib/mongodb.js';
-import { createExtensionToken, hashExtensionToken } from '../../../lib/extension-token.js';
+import { createExtensionToken, hashExtensionToken, hasActiveExtensionToken } from '../../../lib/extension-token.js';
 import { checkRateLimit, rateLimitResponse } from '../../../lib/rate-limit.js';
 import { ownerMutationFilter } from '../../../lib/active-owner-mutation.js';
 
@@ -25,7 +25,7 @@ export async function GET() {
     const db = await getDatabase();
     const user = await db.collection('users').findOne(accountFilter, { projection: { extensionTokenHash: 1, extensionTokenExpiresAt: 1, extensionTokenCreatedAt: 1 } });
     if (!user) return json({ error: 'Your account session has changed. Sign in again.' }, 401);
-    const active = Boolean(user.extensionTokenHash && user.extensionTokenExpiresAt && new Date(user.extensionTokenExpiresAt) > new Date());
+    const active = hasActiveExtensionToken(user);
     return json({ connected: active, expiresAt: active ? user.extensionTokenExpiresAt : null, createdAt: active ? user.extensionTokenCreatedAt : null });
   } catch (error) {
     console.error('GET /api/extension-token failed:', error?.name);
