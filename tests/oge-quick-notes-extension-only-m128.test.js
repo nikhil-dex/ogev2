@@ -14,7 +14,7 @@ test('M128 app Quick Notes page and home widget are read/delete-only in both sto
   const home = await read('../app/page.js');
   assert.match(home, /<QuickNotesPanel apiPath=\{quickNotesApi\}/);
   for (const source of [page, panel]) {
-    assert.match(source, /sessionFetch\(apiPath, \{ cache: 'no-store' \}\)/);
+    assert.match(source, /sessionFetch\(apiPath, \{ cache: 'no-store' \}, \{ stale: !silent, force: silent \}\)/);
     assert.match(source, /method: 'DELETE'/);
     assert.match(source, /vaultBacked \? '&sha='/);
     assert.doesNotMatch(source, /contentEditable|method: 'PUT'|method: 'POST'/);
