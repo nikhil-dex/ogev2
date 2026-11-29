@@ -1,5 +1,6 @@
 'use client';
 import { sessionFetch } from '../../lib/session-api-cache.js';
+import { useSessionViewState, useSessionScroll } from '../components/use-session-view-state.js';
 import { useSessionReadRefresh } from '../components/use-session-read-refresh.js';
 import { ActionLoading } from '../components/loading-feedback.js';
 
@@ -22,12 +23,13 @@ export default function SavedLinksPage() {
   const [links, setLinks] = useState([]);
   const [storage, setStorage] = useState('');
   const [pendingLinkId, setPendingLinkId] = useState(null);
-  const [query, setQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('');
+  const [query, setQuery] = useSessionViewState('saved-links:query', '');
+  const [selectedCategory, setSelectedCategory] = useSessionViewState('saved-links:category', '');
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  useSessionScroll('saved-links', !loading);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
