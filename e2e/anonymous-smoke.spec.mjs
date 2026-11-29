@@ -204,3 +204,21 @@ test('shared footer stays compact and exposes legal links', async ({ page }) => 
   const dimensions = await footer.boundingBox();
   expect(dimensions?.height).toBeLessThan(100);
 });
+
+
+test('Oge artwork remains visible in both themes on public headers and footer', async ({ page }) => {
+  for (const theme of ['light', 'dark']) {
+    await page.addInitScript((value) => localStorage.setItem('theme', value), theme);
+    for (const path of ['/register', '/privacy']) {
+      await page.goto(path);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      const marks = page.locator('header .oge-artwork-mark, footer .oge-artwork-mark');
+      await expect(marks).toHaveCount(2);
+      for (const mark of await marks.all()) {
+        await expect(mark).toBeVisible();
+        await expect(mark).toHaveCSS('background-image', /url\(.*oge-favicon\.png.*\)/);
+      }
+    }
+    await page.evaluate(() => localStorage.setItem('theme', 'dark'));
+  }
+});
