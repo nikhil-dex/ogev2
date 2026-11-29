@@ -1,5 +1,6 @@
 'use client';
 import { sessionFetch, invalidateSessionCache } from '../../lib/session-api-cache.js';
+import { useSessionReadRefresh } from '../components/use-session-read-refresh.js';
 import { ActionLoading, LoadingScreen } from '../components/loading-feedback.js';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -262,7 +263,13 @@ export default function NotesPage({
     } catch { /* Browser storage is optional; GitHub Save already succeeded. */ }
   };
 
+  const listReadEpoch = useRef(0);
+  const expandedLibrary = useRef(false);
+  const listWrites = useRef(0);
+  const notesListPath = vaultMode ? notesApi + '?paged=true&limit=20' : notesApi;
   const load = useCallback(async (preferredSubject = '') => {
+    listReadEpoch.current++;
+    expandedLibrary.current = false;
     // A saved change or Refresh invalidates previous GitHub page cursors.
     // Abort in-progress read-only searches before replacing the list.
     searchScanRef.current?.abort();
@@ -302,6 +309,7 @@ export default function NotesPage({
         .map((result) => result.value);
       const loadedNotes = vaultMode
         ? mergeRecentVaultNotes(noteList, recentNotes) : noteList;
+      if (vaultMode && loadedNotes.length > noteList.length) expandedLibrary.current = true;
       const defaultSubject = subjectList[0]?.slug || '';
       setSubjects(subjectList);
       setNotes(loadedNotes);
@@ -356,8 +364,36 @@ export default function NotesPage({
     }
   }, [notesApi, vaultMode, vaultOwnerId, vaultRepoId]);
 
+  // Only refresh the initial list window. Do not replace a reader, editor,
+  // or a larger paginated/search result while the user is working.
+  const refreshLibrary = useCallback(async (_silent, isActive) => {
+    if (expandedLibrary.current || listWrites.current) return;
+    const epoch = listReadEpoch.current;
+    const [subjectList, result] = await Promise.all([
+      sessionFetch('/api/subjects', { cache: 'no-store' }, { force: true }).then(responseJson),
+      sessionFetch(notesListPath, { cache: 'no-store' }, { force: true }).then(responseJson),
+    ]);
+    if (!isActive() || epoch !== listReadEpoch.current || expandedLibrary.current || listWrites.current) return;
+    const list = vaultMode ? result.notes : result;
+    if (!Array.isArray(list) || !Array.isArray(subjectList)) return;
+    // Recently opened/saved GitHub notes may live outside the first page.
+    // Preserve the current expanded window by skipping automatic replacement
+    // whenever the original load merged extra notes into the first page.
+    setSubjects(subjectList);
+    setNotes(list);
+    setNextNotesCursor(vaultMode ? result.nextCursor || null : null);
+    setTotalVaultNotes(vaultMode ? result.total : null);
+    setActiveSubject(current => subjectList.some(subject => subject.slug === current) ? current : subjectList[0]?.slug || '');
+    setOfflineReadOnly(false);
+  }, [notesListPath, vaultMode]);
+  useSessionReadRefresh(refreshLibrary, notesListPath,
+    !loading && !saving && !noteDialog && !readerNote && !subjectSaving &&
+    !showSubjectForm && !loadingMoreNotes && !searchScanBusy && !linkScanBusy);
+
   async function loadMoreVaultNotes() {
     if (!vaultMode || !nextNotesCursor || loadingMoreNotes || loading || searchScanBusy) return;
+    listReadEpoch.current++;
+    expandedLibrary.current = true;
     setLoadingMoreNotes(true);
     setError('');
     try {
@@ -388,6 +424,8 @@ export default function NotesPage({
     if (!vaultMode || (!subjectOnly && !query.trim()) ||
         (subjectOnly && !activeSubject) || !nextNotesCursor || loading ||
         loadingMoreNotes || searchScanBusy || saving || noteDialog) return;
+    listReadEpoch.current++;
+    expandedLibrary.current = true;
     const targetSubject = subjectOnly ? activeSubject : null;
     let foundSubjectNote = false;
     const controller = new AbortController();
@@ -577,6 +615,7 @@ export default function NotesPage({
   });
 
   function openNewNote(subjectId = activeSubject) {
+    listReadEpoch.current++;
     if (!subjectId) {
       // The Notes editor requires a subject, but the action must remain
       // clickable and explain what is missing instead of silently disabling.
@@ -623,6 +662,7 @@ export default function NotesPage({
   }
 
   function editNote(note) {
+    listReadEpoch.current++;
     cancelGeminiReview();
     const generation = ++hybridGenerationRef.current;
     setHybridReady(!hybridDrafts || offlineReadOnly || !navigator.onLine);
@@ -823,6 +863,7 @@ export default function NotesPage({
     event.preventDefault();
     if (vaultMode && (offlineReadOnly || !navigator.onLine)) { saveOffline(); return; }
     if (saving || !activeSubject || (hybridDrafts && !hybridReady)) return;
+    listReadEpoch.current++;
     setSaving(true);
     const submittedEditor = JSON.stringify({
       heading, answer, tagsText, activeSubject, editingId, newDraftId,
@@ -1182,6 +1223,8 @@ export default function NotesPage({
 
   async function toggleFavorite(note) {
     if (offlineReadOnly) { setError('Reconnect before changing favorites.'); return; }
+    listReadEpoch.current++;
+    listWrites.current++;
     setError('');
     try {
       await responseJson(await sessionFetch(notesApi, {
@@ -1193,7 +1236,7 @@ export default function NotesPage({
       await load(activeSubject);
     } catch (err) {
       setError(err.message || 'Could not update favorite.');
-    }
+    } finally { listWrites.current--; }
   }
 
   async function togglePinned(note) {
@@ -1201,6 +1244,8 @@ export default function NotesPage({
       setError('Reconnect before changing pinned Notes.');
       return;
     }
+    listReadEpoch.current++;
+    listWrites.current++;
     setError('');
     try {
       await responseJson(await sessionFetch(notesApi, {
@@ -1209,23 +1254,26 @@ export default function NotesPage({
           ...(vaultMode ? { sha: note.sha } : {}) }),
       }));
       await load(activeSubject);
-    } catch (err) { setError(err.message || 'Could not update pin.'); }
+    } catch (err) { setError(err.message || 'Could not update pin.'); } finally { listWrites.current--; }
   }
 
   async function deleteNote(note) {
     if (offlineReadOnly) { setError('Reconnect before deleting GitHub Notes.'); return; }
     if (!window.confirm(`Delete “${note.heading}” permanently? This cannot be undone.`)) return;
+    listReadEpoch.current++;
+    listWrites.current++;
     setError('');
     try {
       await responseJson(await fetch(notesApi + '?id=' + encodeURIComponent(note.id) +
         (vaultMode ? '&sha=' + encodeURIComponent(note.sha || '') : ''), { method: 'DELETE' }));
+      invalidateSessionCache(notesApi);
       setReaderNote(null);
       setNoteDialog(false);
       setMessage('Note deleted.');
       await load(activeSubject);
     } catch (err) {
       setError(err.message || 'Could not delete this note.');
-    }
+    } finally { listWrites.current--; }
   }
 
   useEffect(() => {
@@ -1238,6 +1286,7 @@ export default function NotesPage({
     if (offlineReadOnly) { event.preventDefault(); setError('Reconnect before creating subjects.'); return; }
     event.preventDefault();
     if (subjectSaving) return;
+    listReadEpoch.current++;
     setSubjectSaving(true);
     setError('');
     try {
@@ -1486,7 +1535,7 @@ export default function NotesPage({
         {loading ? <LoadingScreen label="Loading your notes…"/>
           : visibleNotes.length ? <div className="notes-grid">{visibleNotes.map((note, index) => (
             <article className="note-card" key={note.id}>
-              <button type="button" className="card-open" onClick={() => setReaderNote(note)} aria-label={`Open note: ${note.heading}`}>
+              <button type="button" className="card-open" onClick={() => { listReadEpoch.current++; setReaderNote(note); }} aria-label={`Open note: ${note.heading}`}>
                 <span className="card-top"><span className="note-index">NO. {String(index + 1).padStart(2, '0')}</span><span className="note-badges">{note.pinned && <span title="Pinned">📌</span>}{note.favorite && <span title="Favorite">★</span>}</span></span>
                 <span className="note-title">{note.heading}</span>
                 <span className="note-preview">{note.answer}</span>
