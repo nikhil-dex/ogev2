@@ -2,6 +2,7 @@
 
 import { sessionFetch } from '../../lib/session-api-cache.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAppearanceTheme } from '../components/use-appearance-theme.js';
 
 const ACCENTS = [
   { id: 'green', label: 'Forest', color: '#40795e' },
@@ -32,7 +33,7 @@ export default function SettingsClient({ accountDeletionEnabled = false, githubV
   const [subjectBusy, setSubjectBusy] = useState(false);
   const [deleting, setDeleting] = useState('');
   const [subjectMessage, setSubjectMessage] = useState('');
-  const [theme, setTheme] = useState('dark');
+  const [theme, setTheme] = useAppearanceTheme();
   const [accent, setAccent] = useState('green');
   const [secondary, setSecondary] = useState('blue');
   const [pixel, setPixel] = useState({ enabled: true, color: 'accent', mode: 'random', speed: 'normal', density: 'normal' });
@@ -61,10 +62,8 @@ export default function SettingsClient({ accountDeletionEnabled = false, githubV
     }).catch((error) => { if (!cancelled) { setGeminiMessage(error.message); setGeminiMessageType('alert'); } });
     Promise.resolve().then(() => {
       if (cancelled) return;
-    const savedTheme = readLocal('theme', 'dark');
     const savedAccent = readLocal('accent', 'green');
     const savedSecondary = readLocal('secondary', 'blue');
-    setTheme(['light', 'dark'].includes(savedTheme) ? savedTheme : 'dark');
     setAccent(ACCENTS.some((item) => item.id === savedAccent) ? savedAccent : 'green');
     setSecondary(ACCENTS.some((item) => item.id === savedSecondary) ? savedSecondary : 'blue');
     try {
@@ -81,10 +80,6 @@ export default function SettingsClient({ accountDeletionEnabled = false, githubV
     return () => { cancelled = true; };
   }, [refreshSubjects]);
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    localStorage.setItem('theme', theme);
-  }, [theme]);
   useEffect(() => {
     document.documentElement.dataset.primary = accent;
     if (accent === 'green') delete document.documentElement.dataset.accent;
