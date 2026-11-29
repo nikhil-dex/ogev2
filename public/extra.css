@@ -1171,7 +1171,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 :root:not([data-theme="dark"]) .hub-card-link,
 :root:not([data-theme="dark"]) .period,
 :root:not([data-theme="dark"]) .mobile-bottom-nav-item.is-active{color:var(--primary)}
-:root:not([data-theme="dark"]) .brand-mark,
+:root:not([data-theme="dark"]) .brand-mark:not(.oge-artwork-mark),
 :root:not([data-theme="dark"]) .add-button,
 :root:not([data-theme="dark"]) .submit-button,
 :root:not([data-theme="dark"]) .subject-tab.active,
