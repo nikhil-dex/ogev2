@@ -3,51 +3,59 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OgeNotes Tools</title>
+  <title>Oge — Browser extension</title>
   <link rel="stylesheet" href="popup.css">
 </head>
-<body>
+<body class="popup">
   <main>
-    <header><img class="mark" src="icons/oge-logo.png" alt="" width="34" height="34"><div><strong>OgeNotes</strong><small>Study tools, one click away</small></div></header>
+    <header class="brand-header">
+      <img class="mark" src="icons/oge-logo.png" alt="" width="36" height="36">
+      <div class="brand-copy"><strong>Oge</strong><small>Your study workspace</small></div>
+      <span class="header-label">BROWSER</span>
+    </header>
     <nav class="toolbelt" aria-label="Extension tools">
-      <button class="tool active" id="toolSave" type="button" aria-controls="savePanel" aria-expanded="true"><span aria-hidden="true">✎</span> Save tab</button>
-      <button class="tool" id="toolLinks" type="button" aria-controls="linksPanel" aria-expanded="false"><span aria-hidden="true">↗</span> My links</button>
-      <button class="tool" id="toolConnect" type="button" aria-controls="connectPanel" aria-expanded="false"><span aria-hidden="true">⚙</span> Account</button>
+      <button class="tool active" id="toolSave" type="button" aria-controls="savePanel" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z" stroke-linejoin="round"/></svg>Save tab</button>
+      <button class="tool" id="toolLinks" type="button" aria-controls="linksPanel" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2M14 11a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2" stroke-linecap="round"/></svg>My links</button>
+      <button class="tool" id="toolConnect" type="button" aria-controls="connectPanel" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2" stroke-linecap="round"/></svg>Account</button>
     </nav>
     <section id="savePanel" class="tool-panel" aria-label="Save current tab">
-      <label for="category">Category (optional)</label>
+      <div class="section-intro"><p class="eyebrow">QUICK CAPTURE</p><h1>Save for later.</h1><p>Add this page to your Oge library.</p></div>
+      <label for="category">Category <span class="optional">optional</span></label>
       <input id="category" type="text" value="Browser" maxlength="40" placeholder="Study, tools…">
-      <button id="saveTab" type="button">Save current tab ↗</button>
-      <small class="hint">Your current page is saved to OgeNotes Saved Links.</small>
+      <button id="saveTab" type="button">Save current tab <span aria-hidden="true">↗</span></button>
+      <small class="hint">Find saved pages in Saved Links on your Oge workspace.</small>
     </section>
     <section id="linksPanel" class="tool-panel" aria-label="My profile links" hidden>
-      <div class="panel-heading">
-        <div><strong>My profile links</strong><small>From your OgeNotes profile</small></div>
-        <button id="refreshLinks" class="icon-button" type="button" aria-label="Refresh profile links" title="Refresh profile links">↻</button>
-      </div>
+      <div class="panel-heading"><div><p class="eyebrow">YOUR PROFILE</p><h1>My links.</h1><p>Keep your profiles one click away.</p></div><button id="refreshLinks" class="icon-button" type="button" aria-label="Refresh profile links" title="Refresh profile links">↻</button></div>
       <div id="linksList" class="links-list" aria-live="polite"><p class="empty">Select My links to view saved handles.</p></div>
-      <small class="hint">Copy a URL or open it in a new browser tab. Update links in your OgeNotes Profile.</small>
+      <small class="hint">Manage your social and portfolio links in your Oge profile.</small>
     </section>
     <section id="connectPanel" class="tool-panel" aria-label="Connection settings" hidden>
-      <small class="hint">Sign in with your Oge account. No website address or token is needed for the default service.</small>
-      <p class="hint">Connecting to <strong id="connectionOrigin">https://oge.noyau.in</strong></p>
-      <p id="accountState" role="status">Not connected</p>
-      <button id="signInExtension" type="button">Sign in to Oge</button>
-      <button id="signOutExtension" class="secondary" type="button">Sign out</button>
-      <details id="advancedConnection"><summary>Advanced · custom website or manual token</summary>
-      <label for="baseUrl">Oge website address</label>
-      <input id="baseUrl" type="url" value="https://oge.noyau.in" autocomplete="url" spellcheck="false">
-      <small class="hint">Use a custom origin only for another trusted Oge installation. Unsaved fields are retained while switching tabs.</small>
-      <button id="useDefaultWebsite" class="secondary" type="button">Use official Oge website</button>
-      <label for="token">Extension token</label>
-      <input id="token" type="password" placeholder="Paste your extension token" autocomplete="off" spellcheck="false">
-      <button id="saveSettings" class="secondary" type="button">Save connection</button></details>
-      <div class="connection-reset">
-        <strong>Reset this extension</strong>
-        <small>Clear the saved connection and category, and return to the official Oge website. Your notes and profile links stay safe.</small>
-        <button id="resetExtension" class="danger" type="button">Reset extension</button>
-        <small>Resetting here does not revoke the token on the server. To revoke it, use the Browser Extension page in OgeNotes.</small>
+      <div class="section-intro"><p class="eyebrow">YOUR WORKSPACE</p><h1 id="accountHeading">Welcome to Oge.</h1><p id="accountDescription">Sign in to capture notes, save links and track your learning.</p></div>
+      <div class="account-card">
+        <div class="account-line"><span class="account-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2" stroke-linecap="round"/></svg></span><div class="account-copy"><span class="eyebrow">ACCOUNT</span><p id="accountState" role="status">Not connected</p></div><span id="connectionBadge" class="connection-badge">Offline</span></div>
+        <div class="origin-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><strong id="connectionOrigin">https://oge.noyau.in</strong></div>
       </div>
+      <button id="signInExtension" type="button">Sign in to Oge <span aria-hidden="true">→</span></button>
+      <button id="signOutExtension" class="secondary" type="button" hidden>Sign out</button>
+      <p class="signin-note" id="signinNote">No manual token or website address needed.</p>
+      <details id="advancedConnection"><summary>Advanced settings</summary>
+        <div class="advanced-body">
+          <label for="baseUrl">Oge website address</label>
+          <input id="baseUrl" type="url" value="https://oge.noyau.in" autocomplete="url" spellcheck="false">
+          <small class="hint">Use a custom origin only for another trusted Oge installation.</small>
+          <button id="useDefaultWebsite" class="secondary" type="button">Use official Oge website</button>
+          <label for="token">Manual extension token</label>
+          <input id="token" type="password" placeholder="Paste your extension token" autocomplete="off" spellcheck="false">
+          <button id="saveSettings" class="secondary" type="button">Save connection</button>
+          <div class="connection-reset">
+            <strong>Reset this extension</strong>
+            <small>Clear local connection settings and return to the official website. Your notes stay safe.</small>
+            <button id="resetExtension" class="danger" type="button">Reset extension</button>
+            <small>Resetting here does not revoke the token on the server. Revoke it from the Browser Extension page in Oge.</small>
+          </div>
+        </div>
+      </details>
     </section>
     <p id="status" role="status" aria-live="polite"></p>
   </main>
