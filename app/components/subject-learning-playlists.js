@@ -8,7 +8,7 @@ export default function SubjectLearningPlaylists({ subjectSlug, vaultMode, selec
   const [tracks, setTracks] = useState([]);
   useEffect(() => {
     const controller = new AbortController();
-    sessionFetch('/api/learning-tracks', { cache: 'no-store', signal: controller.signal })
+    sessionFetch('/api/learning-tracks', { cache: 'no-store' })
       .then(response => response.ok ? response.json() : null)
       .then(data => { if (!controller.signal.aborted) setTracks(Array.isArray(data?.tracks) ? data.tracks : []); })
       .catch(() => { if (!controller.signal.aborted) setTracks([]); });

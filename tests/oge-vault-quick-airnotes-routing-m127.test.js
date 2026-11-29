@@ -58,7 +58,7 @@ test('M127 original Quick Notes homepage widget follows selected storage without
   assert.match(home, /showQuickNotes &&/);
   assert.match(panel, /apiPath = '\/api\/quick-notes'/);
   assert.match(panel, /vaultBacked = apiPath === '\/api\/vault\/quick-notes'/);
-  assert.match(panel, /fetch\(apiPath, \{ cache: 'no-store' \}\)/);
+  assert.match(panel, /sessionFetch\(apiPath, \{ cache: 'no-store' \}\)/);
   assert.match(panel, /vaultBacked \? '&sha='/);
   assert.match(panel, /method: 'DELETE'/);
   assert.doesNotMatch(panel, /contentEditable|method: 'POST'|method: 'PUT'/);

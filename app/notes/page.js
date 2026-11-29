@@ -136,7 +136,7 @@ export default function NotesPage({
 
   async function recoverNewHybridDraft(subjectId, generation) {
     try {
-      const response = await responseJson(await sessionFetch(
+      const response = await responseJson(await fetch(
         '/api/vault/drafts?new=true&subject=' + encodeURIComponent(subjectId),
         { cache: 'no-store' },
       ));
@@ -207,7 +207,7 @@ export default function NotesPage({
     setHybridError('');
     hybridRevisionRef.current = 0;
     try {
-      const response = await responseJson(await sessionFetch(
+      const response = await responseJson(await fetch(
         '/api/vault/drafts?id=' + encodeURIComponent(note.id), { cache: 'no-store' },
       ));
       if (generation !== hybridGenerationRef.current) return;
@@ -293,7 +293,7 @@ export default function NotesPage({
         responseJson(await sessionFetch('/api/subjects', { cache: 'no-store' })),
         responseJson(await sessionFetch(vaultMode ? notesApi + '?paged=true&limit=20' : notesApi, { cache: 'no-store' })),
         Promise.allSettled(recentIds.map(async (id) =>
-          responseJson(await sessionFetch(notesApi + '?id=' + encodeURIComponent(id),
+          responseJson(await fetch(notesApi + '?id=' + encodeURIComponent(id),
             { cache: 'no-store' })))),
       ]);
       const noteList = vaultMode ? response.notes : response;
@@ -361,7 +361,7 @@ export default function NotesPage({
     setLoadingMoreNotes(true);
     setError('');
     try {
-      const page = await responseJson(await sessionFetch(
+      const page = await responseJson(await fetch(
         notesApi + '?paged=true&limit=20&cursor=' + encodeURIComponent(nextNotesCursor),
         { cache: 'no-store' },
       ));
@@ -502,7 +502,7 @@ export default function NotesPage({
     stopLinkScan();
     try {
       const current = vaultMode
-        ? await responseJson(await sessionFetch(notesApi + '?id=' + encodeURIComponent(note.id),
+        ? await responseJson(await fetch(notesApi + '?id=' + encodeURIComponent(note.id),
           { cache: 'no-store' }))
         : note;
       setReaderNote(current);
@@ -730,7 +730,7 @@ export default function NotesPage({
       hybridPendingRef.current = hybridPendingRef.current.catch(() => {}).then(async () => {
         if (generation !== hybridGenerationRef.current) return;
         const revision = hybridRevisionRef.current + 1;
-        const response = await responseJson(await sessionFetch('/api/vault/drafts', {
+        const response = await responseJson(await fetch('/api/vault/drafts', {
           method: 'PUT', headers: { 'Content-Type': 'application/json' },
           cache: 'no-store', body: JSON.stringify({ id: noteId, revision, draft }),
         }));
@@ -749,7 +749,7 @@ export default function NotesPage({
         // A lost response does not mean the MongoDB write failed. Read the
         // scoped draft back before declaring a conflict or retrying.
         try {
-          const received = await responseJson(await sessionFetch(
+          const received = await responseJson(await fetch(
             '/api/vault/drafts?id=' + encodeURIComponent(noteId), { cache: 'no-store' },
           ));
           if (generation !== hybridGenerationRef.current) return;
@@ -844,7 +844,7 @@ export default function NotesPage({
           tags, favorite: Boolean(current?.favorite), baseSha: current?.sha || null };
         const revision = hybridRevisionRef.current + 1;
         try {
-          const temporary = await responseJson(await sessionFetch('/api/vault/drafts', {
+          const temporary = await responseJson(await fetch('/api/vault/drafts', {
             method: 'PUT', headers: { 'Content-Type': 'application/json' },
             cache: 'no-store',
             body: JSON.stringify({ id: draftNoteId, revision, draft: latest }),
@@ -900,7 +900,7 @@ export default function NotesPage({
         const submittedRevision = hybridRevisionRef.current;
         const cleanup = await retireSubmittedVaultDraft({
           id: note.id, revision: submittedRevision, sha: note.sha,
-          reconcile: async (body) => responseJson(await sessionFetch('/api/vault/drafts', {
+          reconcile: async (body) => responseJson(await fetch('/api/vault/drafts', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             cache: 'no-store', body: JSON.stringify(body),
           })),
@@ -934,7 +934,7 @@ export default function NotesPage({
         // or newer temporary draft.
         let cleaned;
         try {
-          cleaned = await responseJson(await sessionFetch('/api/vault/drafts', {
+          cleaned = await responseJson(await fetch('/api/vault/drafts', {
             method: 'DELETE', headers: { 'Content-Type': 'application/json' },
             cache: 'no-store', body: JSON.stringify({
               id: draftNoteId, revision: hybridRevisionRef.current, sha: note.sha,
@@ -945,7 +945,7 @@ export default function NotesPage({
           // HTTP acknowledgment was lost. Retry only the confirmed-cleanup
           // coordinator, NOT the GitHub note Save.
           try {
-            cleaned = await responseJson(await sessionFetch('/api/vault/drafts', {
+            cleaned = await responseJson(await fetch('/api/vault/drafts', {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
               cache: 'no-store', body: JSON.stringify({
                 id: draftNoteId, revision: hybridRevisionRef.current, sha: note.sha,
@@ -1058,7 +1058,7 @@ export default function NotesPage({
         // immutable GitHub content, then independently CAS-clear ONLY that
         // saved draft revision. Neither operation issues a second Git commit.
         try {
-          const checked = await responseJson(await sessionFetch(
+          const checked = await responseJson(await fetch(
             '/api/vault/drafts?id=' + encodeURIComponent(attemptedGitHubSave.noteId) +
             '&confirm=true&revision=' + attemptedGitHubSave.revision,
             { cache: 'no-store' },
@@ -1066,7 +1066,7 @@ export default function NotesPage({
           if (checked.confirmed === true) {
             let reconciled = null;
             try {
-              reconciled = await responseJson(await sessionFetch('/api/vault/drafts', {
+              reconciled = await responseJson(await fetch('/api/vault/drafts', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 cache: 'no-store',
                 body: JSON.stringify({
@@ -1143,7 +1143,7 @@ export default function NotesPage({
     setError('');
     setMessage('');
     try {
-      const result = await responseJson(await sessionFetch('/api/notes/cleanup', {
+      const result = await responseJson(await fetch('/api/notes/cleanup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         cache: 'no-store',
@@ -1217,7 +1217,7 @@ export default function NotesPage({
     if (!window.confirm(`Delete “${note.heading}” permanently? This cannot be undone.`)) return;
     setError('');
     try {
-      await responseJson(await sessionFetch(notesApi + '?id=' + encodeURIComponent(note.id) +
+      await responseJson(await fetch(notesApi + '?id=' + encodeURIComponent(note.id) +
         (vaultMode ? '&sha=' + encodeURIComponent(note.sha || '') : ''), { method: 'DELETE' }));
       setReaderNote(null);
       setNoteDialog(false);

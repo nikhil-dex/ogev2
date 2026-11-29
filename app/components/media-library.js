@@ -220,7 +220,7 @@ export default function MediaLibrary() {
     try {
       // Retrieve the authenticated bytes directly; never send private Vault
       // links or file content to an external document preview service.
-      const response = await sessionFetch('/api/vault/media?action=content&id=' +
+      const response = await fetch('/api/vault/media?action=content&id=' +
         encodeURIComponent(file.id), { cache: 'no-store', credentials: 'same-origin' });
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
@@ -248,7 +248,7 @@ export default function MediaLibrary() {
   async function downloadFile(file) {
     setBusy(true); setError('');
     try {
-      const result = await readResponse(await sessionFetch('/api/vault/media?action=download&disposition=attachment&id=' + encodeURIComponent(file.id), { cache: 'no-store' }));
+      const result = await readResponse(await fetch('/api/vault/media?action=download&disposition=attachment&id=' + encodeURIComponent(file.id), { cache: 'no-store' }));
       const link = document.createElement('a');
       link.href = result.url;
       link.download = file.name;
@@ -278,10 +278,10 @@ export default function MediaLibrary() {
   async function shareFile(file) {
     setError(''); setMessage('');
     try {
-      const result = await readResponse(await sessionFetch('/api/vault/media?action=download&id=' + encodeURIComponent(file.id), { cache: 'no-store' }));
+      const result = await readResponse(await fetch('/api/vault/media?action=download&id=' + encodeURIComponent(file.id), { cache: 'no-store' }));
       const url = new URL(result.url, window.location.origin).href;
       if (navigator.share && navigator.canShare) {
-        const response = await sessionFetch(url, { cache: 'no-store', credentials: 'same-origin' });
+        const response = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
         if (!response.ok) throw new Error('Could not prepare this file for sharing.');
         const blob = await response.blob();
         const sharedFile = new File([blob], file.name, { type: file.type });

@@ -9,7 +9,7 @@ test('LT3 both Notes storage modes share subject playlists without changing Note
   assert.ok(notes.includes('!globalSearch && activeSubject && <SubjectLearningPlaylists subjectSlug={activeSubject}'));
   assert.ok(vault.includes('<NotesPage notesApi="/api/vault/notes-main"'));
   assert.ok(playlists.includes('track.subjectSlug === subjectSlug'));
-  assert.ok(playlists.includes("fetch('/api/learning-tracks'"));
+  assert.ok(playlists.includes("sessionFetch('/api/learning-tracks'"));
   assert.ok(playlists.includes('if (!assigned.length) return null'));
 });
 

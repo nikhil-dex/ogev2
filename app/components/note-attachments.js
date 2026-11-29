@@ -1,5 +1,5 @@
 'use client';
-import { sessionFetch } from '../../lib/session-api-cache.js';
+import { sessionFetch, invalidateSessionCache } from '../../lib/session-api-cache.js';
 import { ActionLoading } from './loading-feedback.js';
 
 import { useEffect, useRef, useState } from 'react';
@@ -89,6 +89,7 @@ export default function NoteAttachments({ note, notesApi, onSaved, disabled = fa
       body:JSON.stringify({ id:note.id, sha:note.sha, subjectSlug:note.subjectSlug,
         heading:note.heading, tags:note.tags || [], answer }),
     }));
+    invalidateSessionCache('/api/vault/media');
     onSaved(saved);
     setSelected(null); showPhoto(null); setLibrary(null);
     pending.current = null;
@@ -111,7 +112,8 @@ export default function NoteAttachments({ note, notesApi, onSaved, disabled = fa
         if (!photo || !pending.current) throw new Error('Choose a photo first.');
         setUploadStarted(true);
         if (!pending.current.uploaded) {
-          await uploadNoteImage(photo, pending.current, percent => setProgress('Uploading ' + percent + '%'));
+          try { await uploadNoteImage(photo, pending.current, percent => setProgress('Uploading ' + percent + '%')); }
+          finally { invalidateSessionCache('/api/vault/media'); }
           pending.current.uploaded = true;
         }
         fileId = pending.current.id;

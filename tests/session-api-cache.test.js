@@ -35,3 +35,14 @@ test('failed requests are not cached',async()=>{
  let calls=0;const cache=createSessionApiCache({origin,request:async()=>{calls++;return Response.json({}, {status:503});}});
  await cache.fetch('/api/subjects');await cache.fetch('/api/subjects');assert.equal(calls,2);
 });
+
+test('unrelated draft writes leave cached committed notes intact',async()=>{
+ let calls=0;const cache=createSessionApiCache({origin,request:async()=>json(++calls)});
+ await cache.fetch('/api/subjects');await cache.fetch('/api/vault/drafts',{method:'POST'});
+ await cache.fetch('/api/subjects');assert.equal(calls,2);
+});
+test('return after external activity expires the cache',async()=>{
+ let calls=0,time=0;const cache=createSessionApiCache({origin,now:()=>time,request:async()=>json(++calls)});
+ await cache.fetch('/api/subjects');cache.pause();time=10000;cache.resume();await cache.fetch('/api/subjects');assert.equal(calls,1);
+ cache.pause();time=26000;cache.resume();await cache.fetch('/api/subjects');assert.equal(calls,2);
+});
