@@ -63,7 +63,7 @@ async function deliverStudyCompletion(timer) {
     if (await chrome.notifications.getPermissionLevel() !== 'granted') return false;
     await chrome.notifications.create('oge-study-' + timer.sessionId, {
       type: 'basic',
-      iconUrl: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzMxNmI1MCIvPjxjaXJjbGUgY3g9IjMyIiBjeT0iMzIiIHI9IjE5IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjUiLz48cGF0aCBkPSJNMzIgMjB2MTJsOSA1IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==',
+      iconUrl: 'icons/oge-logo.png',
       title: 'Study session completed',
       message: 'You studied for ' + timer.goalMinutes + (timer.goalMinutes === 1 ? ' minute.' : ' minutes.') + ' Time for a break.',
       priority: 1
