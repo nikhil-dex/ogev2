@@ -15,15 +15,28 @@ Added a narrowly scoped, predefined public-client authorization-code flow with S
 
 Added /mcp with a minimal stateless JSON-response Streamable HTTP adapter for handshake-era MCP versions (2025-03-26, 2025-06-18, 2025-11-25), tool discovery, calls, authorization challenges, and bounded JSON bodies. Public discovery exposes only schemas; all Notes calls require verified scopes. Revocation and current grant are rechecked before mutations, including within MongoDB transactions. Existing configured client supports the exact current callback-ID URI or legacy stable callback. Privacy disclosure added. This narrow adapter avoids adding an unverified dependency/lockfile change; it is not the official SDK, does not implement newer protocol revisions or general MCP features, and requires Inspector and ChatGPT compatibility testing. No public enablement until verified. The predefined OAuth client and callback must be configured from the actual ChatGPT plugin setup.
 
-## Milestone 4 — integration tests added; live acceptance pending
+## Milestone 4 — automated integration tests passed; live acceptance pending
 
-Added OAuth-to-MCP integration tests using the existing CI disposable local MongoDB replica set, including both owners, read-only scope, code replay, revocation, create/list/get/update/delete, stale revisions, and GitHub-selected disconnected storage. The Vault case uses the real Git batch code and a simulated GitHub Git API, not live credentials. Shared Git batch verification now includes the pinned flag, and read-only plugin calls request read-only GitHub installation permissions. Added RFC 9207 issuer identification to authorize responses (success and denial) and metadata, following https://developers.openai.com/plugins/build/auth. CI results for this change are pending. Live GitHub, MCP Inspector and ChatGPT interoperability, host-side destructive confirmation, and actual deployment acceptance remain outstanding. Privacy disclosure was added in milestone 3.
+Added OAuth-to-MCP integration tests using the existing CI disposable local MongoDB replica set, including both owners, read-only scope, code replay, revocation, create/list/get/update/delete, stale revisions, and GitHub-selected disconnected storage. The Vault case uses the real Git batch code and a simulated GitHub Git API, not live credentials. Shared Git batch verification now includes the pinned flag, and read-only plugin calls request read-only GitHub installation permissions. Added RFC 9207 issuer identification to authorize responses (success and denial) and metadata, following https://developers.openai.com/plugins/build/auth. CI run 46293541639 passed all four jobs at 7f697b1, including the disposable replica-set integration suite. Live GitHub, MCP Inspector and ChatGPT interoperability, host-side destructive confirmation, and actual deployment acceptance remain outstanding. Privacy disclosure was added in milestone 3.
 
 For live acceptance use a disposable subject and note only: connect using the exact predefined client/callback from ChatGPT; list subjects; create a synthetic note; read its version; update it; attempt a stale edit; confirm deletion of the disposable note; revoke and verify a subsequent call is denied. Repeat for each configured storage mode. Never use existing study content as a deletion test.
 
-## Milestone 5 — distribution (pending)
+## Milestone 5 — private deployment preparation (in progress)
 
-Deploy only after review and passing CI; configure the custom MCP connection in ChatGPT, then consider plugin directory submission. No claim of approval or availability until verified.
+Added tool-level OAuth challenge metadata for ChatGPT linking and a public, non-mutating deployment smoke check. This is not a live deployment or approval.
+
+### Deployment and connection checklist
+
+1. Review PR #37, run the latest CI, and merge only after approval. Vercel deploys main only; keep OGE_CHATGPT_PLUGIN_ENABLED=false on initial deployment.
+2. Run `node scripts/check-chatgpt-plugin.mjs https://oge.noyau.in --disabled` to verify the deployment has no exposed plugin tools.
+3. Use a supported ChatGPT workspace for custom MCP servers with write tools. As of 2026-11-29, the OpenAI help article below describes full MCP writes for Business and Enterprise/Edu; Pro custom MCP connections are read/fetch only. Do not assume personal Plus can add a custom write-enabled MCP server. Check current workspace access. Public plugin directory distribution is a separate submission/review process.
+4. In the custom MCP server setup, use the URL https://oge.noyau.in/mcp, OAuth and a predefined public OAuth client (token endpoint authentication method none, PKCE S256). Choose an agreed client ID (e.g. oge-chatgpt) and use exactly the redirect URI shown by ChatGPT. The callback must be on chatgpt.com and match the allowlisted URI exactly. Request both notes:read and notes:write if the host supports configuring requested scopes. Do not reuse OgeFloat tokens or expose GitHub credentials.
+5. Configure OGE_PUBLIC_SITE_URL=https://oge.noyau.in, OGE_CHATGPT_CLIENT_ID to the agreed ID, OGE_CHATGPT_REDIRECT_URI to that exact callback, and OGE_CHATGPT_PLUGIN_ENABLED=true only for a controlled test deployment after review. Redeploy to apply changes. If ChatGPT needs discovery before configuration, use a separate test deployment and verified client/callback; do not relax callback validation.
+6. Run `node scripts/check-chatgpt-plugin.mjs https://oge.noyau.in`. This checks discovery, handshake, tool schemas and anonymous OAuth challenge only.
+7. Connect using a disposable account and perform milestone 4 live acceptance, checking that delete prompts for confirmation in the host. Revoke via Oge Settings → ChatGPT when testing ends. Tokens expire after 24 hours; reconnect when needed. Do not publish until real-account acceptance and the applicable OpenAI requirements are satisfied.
+8. Rollback: set OGE_CHATGPT_PLUGIN_ENABLED=false, redeploy, revoke test grants, and rerun the disabled smoke check.
+
+References: https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt and https://developers.openai.com/plugins/build/auth .
 
 Official references:
 - https://developers.openai.com/plugins/build/mcp-server
