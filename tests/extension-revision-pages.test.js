@@ -32,3 +32,26 @@ test('revision queue has subject filtering, a non-destructive skip, and recall r
   for (const rating of ['again', 'hard', 'good', 'easy']) assert.ok(page.includes("value: '" + rating + "'"));
   assert.ok(page.includes('/api/revision'));
 });
+
+test('homepage extension tile reflects authorization without claiming local installation', async () => {
+  const home = await readFile(new URL('../app/page.js', import.meta.url), 'utf8');
+  assert.match(home, /extensionTokenHash: 1, extensionTokenExpiresAt: 1/);
+  assert.match(home, /account\.extensionTokenHash && new Date\(account\.extensionTokenExpiresAt\)\.getTime\(\) > Date\.now\(\)/);
+  assert.match(home, /homeModuleIdForHref\(module.href\)/);
+  assert.match(home, /item.href === '\/extension'/);
+  assert.match(home, /Account authorized/);
+  assert.match(home, /Manage extension/);
+  assert.match(home, /Set up extension/);
+});
+test('extension management prioritizes direct login and keeps manual credentials collapsed', async () => {
+  const page = await readFile(new URL('../app/extension/page.js', import.meta.url), 'utf8');
+  assert.match(page, /Account → Sign in to Oge/);
+  assert.match(page, /No token copying is required/);
+  assert.match(page, /oge.noyau.in/);
+  assert.match(page, /<details className="oge-extension-advanced">/);
+  assert.ok(page.indexOf('Sign in to Oge') < page.indexOf('<details className="oge-extension-advanced">'));
+  assert.match(page, /not whether this particular browser has the extension installed/);
+  assert.match(page, /window.addEventListener\('focus', refresh\)/);
+  assert.match(page, /window.removeEventListener\('focus', refresh\)/);
+  assert.match(page, /if \(reading.current \|\| mutation.current\) return/);
+});
