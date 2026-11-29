@@ -127,3 +127,19 @@ test('dictionary and Customs cache only their approved list and word requests',a
  cache.invalidate('/api/vault/customs');
  assert.equal(await read('/api/vault/customs'),4);
 });
+
+test('editable views guard silent refresh against active editors, writes and expanded pages',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const notes=await readFile(new URL('../app/notes/page.js',import.meta.url),'utf8');
+ const air=await readFile(new URL('../app/components/personal-quick-notes-panel.js',import.meta.url),'utf8');
+ const hook=await readFile(new URL('../app/components/use-session-read-refresh.js',import.meta.url),'utf8');
+ assert.match(notes,/!loading && !saving && !noteDialog && !readerNote/);
+ assert.match(notes,/!isActive\(\) \|\| epoch !== listReadEpoch.current \|\| expandedLibrary.current \|\| listWrites.current/);
+ assert.match(notes,/expandedLibrary.current = true;/);
+ assert.match(notes,/invalidateSessionCache\(notesApi\);\s*setReaderNote\(null\)/);
+ assert.match(air,/Object.keys\(dirty\).length === 0/);
+ assert.match(air,/!isActive\(\) \|\| epoch !== readEpoch.current \|\| writes.current \|\| inFlightRef.current.size/);
+ assert.match(air,/document.activeElement\?\.isContentEditable/);
+ assert.match(air,/\{ \.\.\.note, content, title: result.title/);
+ assert.match(hook,/load\(true,\(\)=>active\)/);
+});
