@@ -313,8 +313,8 @@ export default function NotesPage({
       const defaultSubject = subjectList[0]?.slug || '';
       setSubjects(subjectList);
       setNotes(loadedNotes);
-      setOfflineReadOnly(false);
-      if (vaultMode) {
+      setOfflineReadOnly(vaultMode && !navigator.onLine);
+      if (vaultMode && navigator.onLine) {
         try {
           const key = vaultReadCacheKey(vaultOwnerId, vaultRepoId);
           saveVaultReadCache(window.localStorage, key, subjectList, loadedNotes);
@@ -1222,7 +1222,7 @@ export default function NotesPage({
   }
 
   async function toggleFavorite(note) {
-    if (offlineReadOnly) { setError('Reconnect before changing favorites.'); return; }
+    if (offlineReadOnly || !navigator.onLine) { setError('Reconnect before changing favorites.'); return; }
     listReadEpoch.current++;
     listWrites.current++;
     setError('');
@@ -1258,7 +1258,7 @@ export default function NotesPage({
   }
 
   async function deleteNote(note) {
-    if (offlineReadOnly) { setError('Reconnect before deleting GitHub Notes.'); return; }
+    if (offlineReadOnly || !navigator.onLine) { setError('Reconnect before deleting GitHub Notes.'); return; }
     if (!window.confirm(`Delete “${note.heading}” permanently? This cannot be undone.`)) return;
     listReadEpoch.current++;
     listWrites.current++;
