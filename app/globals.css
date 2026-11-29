@@ -993,4 +993,5 @@ button, a { -webkit-tap-highlight-color: transparent; }
 @media(max-width:600px){.oge-wizard-optional-features .oge-wizard-choice-grid{grid-template-columns:1fr}}
 
 /* Shared Oge artwork; retain existing mark dimensions and layout. */
-.oge-artwork-mark { background: #faf3e7 url('/favicon.png') center / cover no-repeat !important; }
+.brand-mark.oge-artwork-mark,
+.oge-retro-brand .oge-retro-logo.oge-artwork-mark { background: #faf3e7 url('/favicon.png') center / cover no-repeat; }
