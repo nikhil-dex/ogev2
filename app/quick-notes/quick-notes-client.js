@@ -35,7 +35,7 @@ export default function QuickNotesClient({ apiPath = '/api/quick-notes' }) {
     if (!silent) setLoading(true);
     setError('');
     try {
-      const data = await readJson(await sessionFetch(apiPath, { cache: 'no-store' }));
+      const data = await readJson(await sessionFetch(apiPath, { cache: 'no-store' }, { stale: !silent, force: silent }));
       setNotes(Array.isArray(data) ? data : []);
     } catch (err) {
       setError(err.message || 'Could not load Quick Notes.');
@@ -44,7 +44,7 @@ export default function QuickNotesClient({ apiPath = '/api/quick-notes' }) {
     }
   }, [apiPath]);
   useEffect(() => { Promise.resolve().then(() => { void load(); }); }, [load]);
-  useSessionReadRefresh(load, apiPath);
+  useSessionReadRefresh(load, apiPath, !loading);
 
   const selected = notes.find(note => note.id === selectedId) || null;
   function select(note) {
