@@ -1,5 +1,6 @@
 'use client';
 import { sessionFetch } from '../../lib/session-api-cache.js';
+import { useSessionReadRefresh } from './use-session-read-refresh.js';
 import { ActionLoading, LoadingScreen } from './loading-feedback.js';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -59,22 +60,36 @@ export default function MediaLibrary() {
   const pendingUploadsRef = useRef(new Map());
   const dragDepthRef = useRef(0);
 
+  const readEpoch = useRef(0);
   const loadLibrary = useCallback(async (selectedFolder = null) => {
+    const epoch = ++readEpoch.current;
     setLoading(true);
     setError('');
     try {
       const data = await readResponse(await sessionFetch('/api/vault/media' + (selectedFolder ? '?folderId=' + encodeURIComponent(selectedFolder) : ''), { cache: 'no-store' }));
+      if (epoch !== readEpoch.current) return;
       setFolders(data.folders || []);
       setFiles(data.files || []);
       setFolderId(data.currentFolderId || null);
     } catch (err) {
-      setError(err.message || 'Could not load the file library.');
+      if (epoch === readEpoch.current) setError(err.message || 'Could not load the file library.');
     } finally {
-      setLoading(false);
+      if (epoch === readEpoch.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => { Promise.resolve().then(() => { void loadLibrary(null); }); }, [loadLibrary]);
+  const refreshLibrary = useCallback(async () => {
+    if (loading || busy || preview || previewLoading) return;
+    const epoch = readEpoch.current;
+    const path = '/api/vault/media' + (folderId ? '?folderId=' + encodeURIComponent(folderId) : '');
+    const data = await readResponse(await sessionFetch(path, { cache: 'no-store' }, { force: true }));
+    if (epoch !== readEpoch.current) return;
+    setFolders(data.folders || []);
+    setFiles(data.files || []);
+    setFolderId(data.currentFolderId || null);
+  }, [loading, busy, preview, previewLoading, folderId]);
+  useSessionReadRefresh(refreshLibrary, '/api/vault/media');
   // Revoke private, tab-local preview URLs when the dialog closes or changes.
   useEffect(() => () => {
     if (preview?.url?.startsWith('blob:')) URL.revokeObjectURL(preview.url);
@@ -94,6 +109,7 @@ export default function MediaLibrary() {
   async function createFolder() {
     const name = window.prompt('Folder name');
     if (name === null) return;
+    readEpoch.current++;
     setBusy(true); setError(''); setMessage('');
     try {
       const folder = await readResponse(await sessionFetch('/api/vault/media', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create-folder', name }) }));
@@ -106,6 +122,7 @@ export default function MediaLibrary() {
   async function renameFolder(folder) {
     const name = window.prompt('New folder name', folder.name);
     if (name === null) return;
+    readEpoch.current++;
     setBusy(true); setError(''); setMessage('');
     try {
       const updated = await readResponse(await sessionFetch('/api/vault/media', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'rename-folder', id: folder.id, name }) }));
@@ -117,6 +134,7 @@ export default function MediaLibrary() {
 
   async function deleteFolder(folder) {
     if (!window.confirm(`Remove folder “${folder.name}” and its files from your current library? Earlier versions may remain in GitHub history.`)) return;
+    readEpoch.current++;
     setBusy(true); setError(''); setMessage('');
     try {
       await readResponse(await sessionFetch('/api/vault/media?id=' + encodeURIComponent(folder.id) + '&type=folder', { method: 'DELETE' }));
@@ -157,6 +175,7 @@ export default function MediaLibrary() {
 
   async function uploadSelectedFiles(selected) {
     if (!selected.length || busy) return;
+    readEpoch.current++;
     setBusy(true); setError(''); setMessage(''); setRetryFiles([]);
     let uploaded = 0;
     try {
@@ -246,6 +265,7 @@ export default function MediaLibrary() {
   }
 
   async function downloadFile(file) {
+    readEpoch.current++;
     setBusy(true); setError('');
     try {
       const result = await readResponse(await fetch('/api/vault/media?action=download&disposition=attachment&id=' + encodeURIComponent(file.id), { cache: 'no-store' }));
@@ -262,6 +282,7 @@ export default function MediaLibrary() {
   async function renameFile(file) {
     const name = window.prompt('New file name (keep the same extension)', file.name);
     if (name === null || name.trim() === file.name) return;
+    readEpoch.current++;
     setBusy(true); setError(''); setMessage('');
     try {
       const updated = await readResponse(await sessionFetch('/api/vault/media', {
@@ -309,6 +330,7 @@ export default function MediaLibrary() {
     if (answer === null) return;
     const index = Number(answer) - 1;
     if (!Number.isInteger(index) || index < 0 || index >= choices.length) { setError('Choose a valid destination number.'); return; }
+    readEpoch.current++;
     setBusy(true); setError(''); setMessage('');
     try {
       await readResponse(await sessionFetch('/api/vault/media', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'move-file', id: file.id, folderId: choices[index].id || null }) }));
@@ -320,6 +342,7 @@ export default function MediaLibrary() {
 
   async function deleteFile(file) {
     if (!window.confirm(`Remove “${file.name}” from your current library? Earlier versions may remain in GitHub history.`)) return;
+    readEpoch.current++;
     setBusy(true); setError(''); setMessage('');
     try {
       await readResponse(await sessionFetch('/api/vault/media?id=' + encodeURIComponent(file.id), { method: 'DELETE' }));
