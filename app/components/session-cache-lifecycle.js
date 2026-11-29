@@ -1,7 +1,7 @@
 'use client';
 import {useEffect} from 'react';
 import {usePathname} from 'next/navigation';
-import {clearSessionCache,markSessionCacheStale,resetSessionCacheIdentity,verifySessionCacheScope,resumeSessionCache,pauseSessionCache} from '../../lib/session-api-cache.js';
+import {clearSessionCache,markSessionCacheStale,resetSessionCacheIdentity,invalidateSessionCache,verifySessionCacheScope,resumeSessionCache,pauseSessionCache} from '../../lib/session-api-cache.js';
 export default function SessionCacheLifecycle(){
  const path=usePathname();
  useEffect(()=>{
@@ -12,6 +12,9 @@ export default function SessionCacheLifecycle(){
   function restore(event){if(event.persisted)clear();}
   function authChange(event){if(event.key==='oge-auth-change'||event.key==='nextauth.message'){clear();void verifySessionCacheScope();}}
   function submit(event){
+   if(event.target instanceof HTMLFormElement&&event.target.closest('.oge-settings-interest-form')){
+    invalidateSessionCache('/api/preferences/features');
+   }
    if(event.target instanceof Element&&event.target.closest('.oge-settings-signout')) {
     resetSessionCacheIdentity();
     try{localStorage.setItem('oge-auth-change',String(Date.now()));}catch{/* optional */}
