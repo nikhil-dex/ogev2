@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { hasActiveExtensionToken } from '../lib/extension-token.js';
 
 test('extension setup explains token lifecycle and keeps token actions available', async () => {
   const page = await readFile(new URL('../app/extension/page.js', import.meta.url), 'utf8');
@@ -36,7 +37,7 @@ test('revision queue has subject filtering, a non-destructive skip, and recall r
 test('homepage extension tile reflects authorization without claiming local installation', async () => {
   const home = await readFile(new URL('../app/page.js', import.meta.url), 'utf8');
   assert.match(home, /extensionTokenHash: 1, extensionTokenExpiresAt: 1/);
-  assert.match(home, /account\.extensionTokenHash && new Date\(account\.extensionTokenExpiresAt\)\.getTime\(\) > Date\.now\(\)/);
+  assert.match(home, /hasActiveExtensionToken\(account\)/);
   assert.match(home, /homeModuleIdForHref\(module.href\)/);
   assert.match(home, /item.href === '\/extension'/);
   assert.match(home, /Account authorized/);
@@ -54,4 +55,17 @@ test('extension management prioritizes direct login and keeps manual credentials
   assert.match(page, /window.addEventListener\('focus', refresh\)/);
   assert.match(page, /window.removeEventListener\('focus', refresh\)/);
   assert.match(page, /if \(reading.current \|\| mutation.current\) return/);
+});
+
+test('extension authorization expires and requires a token', () => {
+  const now = new Date('2026-11-29T00:00:00Z');
+  assert.equal(hasActiveExtensionToken({extensionTokenHash:'hash',extensionTokenExpiresAt:'2026-11-30T00:00:00Z'},now),true);
+  assert.equal(hasActiveExtensionToken({extensionTokenHash:'hash',extensionTokenExpiresAt:now},now),false);
+  assert.equal(hasActiveExtensionToken({extensionTokenExpiresAt:'2026-11-30T00:00:00Z'},now),false);
+  assert.equal(hasActiveExtensionToken({extensionTokenHash:'hash',extensionTokenExpiresAt:'invalid'},now),false);
+});
+test('extension source action pairs theme foreground and background across interaction states', async () => {
+  const css = await readFile(new URL('../app/globals.css', import.meta.url), 'utf8');
+  assert.match(css, /\.oge-extension-hub \.oge-extension-steps li a\.oge-primary-link\{[^}]*background:var\(--paper\);color:var\(--ink\)/);
+  assert.match(css, /a\.oge-primary-link:hover,\.oge-extension-hub \.oge-extension-steps li a\.oge-primary-link:focus-visible\{[^}]*background:var\(--paper\);color:var\(--ink\)/);
 });
