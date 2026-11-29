@@ -1052,3 +1052,28 @@ html[data-theme="dark"] .oge-attachment-picker{background:#202b24;color:#e4ebe6}
 .oge-extension-domain{overflow-wrap:anywhere}
 @media(max-width:700px){.oge-extension-hub{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:380px){.oge-extension-capabilities{grid-template-columns:minmax(0,1fr)}}
+
+
+/* Public legal and support pages share the site's existing theme. */
+.oge-legal-page{max-width:980px;padding-bottom:36px}
+.oge-legal-header,.oge-legal-header-actions,.oge-legal-footer,.oge-legal-links{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.oge-legal-header,.oge-legal-footer{justify-content:space-between;padding:18px 0}
+.oge-legal-header{border-bottom:1px solid var(--line)}
+.oge-legal-header-actions a,.oge-legal-links a{color:var(--ink);font-size:12px;text-decoration:underline;text-underline-offset:3px}
+.oge-legal-document{max-width:740px;margin:56px auto 44px;min-width:0;overflow-wrap:anywhere}
+.oge-legal-document h1{font:750 clamp(36px,6vw,60px)/1.08 Manrope,sans-serif;letter-spacing:-.055em;margin:16px 0 8px;color:var(--ink)}
+.oge-legal-date{font-size:12px;color:var(--muted);margin:0 0 24px}
+.oge-legal-intro{font-size:16px;line-height:1.8;color:var(--ink);padding:0 0 24px;border-bottom:1px solid var(--line)}
+.oge-legal-document section{padding:20px 0;border-bottom:1px solid var(--line)}
+.oge-legal-document h2{font:700 19px/1.4 Manrope,sans-serif;letter-spacing:-.02em;color:var(--ink);margin:0 0 12px}
+.oge-legal-document section p,.oge-legal-document section li{font-size:14px;line-height:1.85;color:var(--ink)}
+.oge-legal-document section p{margin:0 0 10px}
+.oge-legal-document section p:last-child{margin-bottom:0}
+.oge-legal-document ul{padding-left:22px;display:grid;gap:12px}
+.oge-legal-document a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.oge-legal-document a.oge-legal-action{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:6px 0;background:var(--paper);font-size:13px;font-weight:700}
+.oge-legal-links a:focus-visible,.oge-legal-document a:focus-visible,.oge-legal-header a:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.oge-legal-footer{border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.oge-register-footnote a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.oge-retro-page-footer .oge-legal-links a{color:inherit}
+@media(max-width:600px){.oge-legal-document{margin-top:34px}.oge-legal-footer{align-items:flex-start}.oge-legal-links{gap:10px 14px}.oge-legal-document section{padding:18px 0}}
