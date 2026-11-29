@@ -39,7 +39,7 @@ export default function SavedLinksPage() {
     setLoading(true);
     setError('');
     try {
-      const response = await sessionFetch('/api/saved-links', { cache: 'no-store' });
+      const response = await sessionFetch('/api/saved-links', { cache: 'no-store' }, { stale: true });
       const data = await readResponse(response);
       if (epoch !== readEpoch.current) return;
       setStorage(response.headers.get('X-Oge-Saved-Links-Storage') || '');
@@ -66,7 +66,7 @@ export default function SavedLinksPage() {
     setStorage(response.headers.get('X-Oge-Saved-Links-Storage') || '');
     setLinks(Array.isArray(data) ? data : []);
   }, [loading, saving, busyId, formOpen]);
-  useSessionReadRefresh(refreshLinks, '/api/saved-links');
+  useSessionReadRefresh(refreshLinks, '/api/saved-links', !loading && !saving && !busyId && !formOpen);
 
   const categories = useMemo(() => [...new Set(links.map((link) => String(link.category || '').trim()).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })), [links]);
