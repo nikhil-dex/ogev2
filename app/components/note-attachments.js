@@ -11,6 +11,8 @@ export default function NoteAttachments({ note, notesApi, onSaved, disabled = fa
   const [preview,setPreview] = useState('');
   const previewRef = useRef('');
   const [busy,setBusy] = useState(false);
+  const [uploadStarted,setUploadStarted] = useState(false);
+  const [crop,setCrop] = useState(null);
   const [error,setError] = useState('');
   const [progress,setProgress] = useState('');
   const [library,setLibrary] = useState(null);
@@ -27,6 +29,8 @@ export default function NoteAttachments({ note, notesApi, onSaved, disabled = fa
     previewRef.current = url;
     setPhoto(blob);
     setPreview(url);
+    setCrop(null);
+    setUploadStarted(false);
   }
 
   function open(slot) {
@@ -58,6 +62,15 @@ export default function NoteAttachments({ note, notesApi, onSaved, disabled = fa
       showPhoto(await compressNoteImage(photo, 90));
       pending.current = { id:crypto.randomUUID(), parts:[], folderId:null, uploaded:false };
     } catch (err) { setError(err.message || 'Could not rotate photo.'); }
+    finally { lock.current = false; setBusy(false); }
+  }
+  async function applyCrop() {
+    if (!photo || !crop || lock.current || uploadStarted) return;
+    lock.current = true; setBusy(true); setError('');
+    try {
+      showPhoto(await compressNoteImage(photo, 0, crop));
+      pending.current = { id:crypto.randomUUID(), parts:[], folderId:null, uploaded:false };
+    } catch (err) { setError(err.message || 'Could not crop photo.'); }
     finally { lock.current = false; setBusy(false); }
   }
   async function browse(folderId = null) {
@@ -94,6 +107,7 @@ export default function NoteAttachments({ note, notesApi, onSaved, disabled = fa
       }
       if (upload) {
         if (!photo || !pending.current) throw new Error('Choose a photo first.');
+        setUploadStarted(true);
         if (!pending.current.uploaded) {
           await uploadNoteImage(photo, pending.current, percent => setProgress('Uploading ' + percent + '%'));
           pending.current.uploaded = true;
@@ -139,8 +153,22 @@ export default function NoteAttachments({ note, notesApi, onSaved, disabled = fa
       {preview && <div className="oge-attachment-preview">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={preview} alt="Selected photo preview" />
-        <button type="button" disabled={busy || Boolean(pending.current?.parts.length) || pending.current?.uploaded} onClick={rotatePhoto}>↻ Rotate 90°</button>
-        <button type="button" disabled={busy} onClick={() => save(null,true)}>{busy ? 'Saving…' : 'Save image to note'}</button>
+        <div className="oge-attachment-actions">
+          <button type="button" disabled={busy || uploadStarted || Boolean(crop)} onClick={rotatePhoto}>↻ Rotate 90°</button>
+          <button type="button" disabled={busy || uploadStarted} onClick={() => setCrop(crop ? null : {top:0,right:0,bottom:0,left:0})}>{crop ? 'Cancel crop' : 'Crop photo'}</button>
+        </div>
+        {crop && <div className="oge-attachment-library">
+          <p>Trim unwanted edges (percent of photo).</p>
+          <div style={{height:28,background:'#dfe6df',position:'relative',borderRadius:4}}>
+            <div style={{position:'absolute',top:crop.top+'%',right:crop.right+'%',bottom:crop.bottom+'%',left:crop.left+'%',border:'2px solid #316b50',background:'#faf3e7'}} />
+          </div>
+          {['top','right','bottom','left'].map(edge => <label key={edge}>
+            {edge}: {crop[edge]}% <input type="range" min="0" max="40" value={crop[edge]} disabled={busy}
+              onChange={event => setCrop(current => ({...current,[edge]:Number(event.target.value)}))} />
+          </label>)}
+          <button type="button" disabled={busy} onClick={applyCrop}>Apply crop</button>
+        </div>}
+        <button type="button" disabled={busy || Boolean(crop)} onClick={() => save(null,true)}>{busy ? 'Saving…' : 'Save image to note'}</button>
       </div>}
       {library && <div className="oge-attachment-library">
         <label>Folder <select value={library.currentFolderId || ''} disabled={busy} onChange={event => browse(event.target.value || null)}>

@@ -24,3 +24,10 @@ test('stale slot cannot overwrite changed text',()=>{
  const slot = cameraSlots('A <camera/>')[0];
  assert.throws(()=>replaceCameraSlot('Changed <camera/>',slot,id));
 });
+
+import { imageCropBounds } from '../lib/oge-note-attachment-client.js';
+test('crop trims selected edges and rejects invalid values',()=>{
+ assert.deepEqual(imageCropBounds(1000,500,{left:10,right:20,top:10,bottom:20}),{x:100,y:50,width:700,height:350});
+ assert.deepEqual(imageCropBounds(1000,500),{x:0,y:0,width:1000,height:500});
+ assert.throws(()=>imageCropBounds(1000,500,{left:99}));
+});
