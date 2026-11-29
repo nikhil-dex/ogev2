@@ -54,3 +54,55 @@ test('force refresh deduplicates concurrent readers',async()=>{
  const b=cache.fetch('/api/quick-notes',{}, {force:true});
  release(json(1));assert.equal((await (await a).json()).n,1);assert.equal((await (await b).json()).n,1);assert.equal(calls,1);
 });
+
+test('stale-enabled revisits display the old snapshot until a forced refresh completes',async()=>{
+ let calls=0,time=0;
+ const cache=createSessionApiCache({origin,now:()=>time,request:async()=>json(++calls)});
+ const path='/api/learning-tracks';
+ const read=async(options)=>(await (await cache.fetch(path,{},options)).json()).n;
+ assert.equal(await read(),1);
+ time=61000;
+ assert.equal(cache.isStale(path),true);
+ assert.equal(await read({stale:true}),1);
+ assert.equal(calls,1);
+ assert.equal(await read({force:true}),2);
+ assert.equal(cache.isStale(path),false);
+ assert.equal(await read({stale:true}),2);
+});
+test('offline revisits retain expired allowlisted snapshots but never cache private downloads',async()=>{
+ let calls=0,time=0,offline=false;
+ const cache=createSessionApiCache({origin,now:()=>time,isOffline:()=>offline,request:async()=>{
+  calls++;if(offline)throw Error('offline');return json(calls);
+ }});
+ const path='/api/vault/media?folderId=one';
+ await cache.fetch(path);
+ time=310000;offline=true;
+ assert.equal((await (await cache.fetch(path)).json()).n,1);
+ assert.equal(calls,1);
+ await assert.rejects(cache.fetch('/api/vault/media?action=download&id=one'),/offline/);
+ await assert.rejects(cache.fetch(path,{}, {force:true}),/offline/);
+ cache.clear();
+ await assert.rejects(cache.fetch(path),/offline/);
+});
+test('tab return and reconnect mark snapshots stale; writes and logout discard them',async()=>{
+ let calls=0,time=0;
+ const cache=createSessionApiCache({origin,now:()=>time,request:async()=>json(++calls)});
+ const path='/api/saved-links';
+ await cache.fetch(path);cache.pause();time=16000;
+ assert.equal(cache.resume(),true);
+ assert.equal(cache.isStale(path),true);
+ assert.equal((await (await cache.fetch(path,{}, {stale:true})).json()).n,1);
+ cache.markStale();
+ await cache.fetch(path,{method:'POST'});
+ assert.equal((await (await cache.fetch(path,{}, {stale:true})).json()).n,3);
+ cache.clear();
+ assert.equal((await (await cache.fetch(path,{}, {stale:true})).json()).n,4);
+});
+test('an authorization error on revalidation removes the cached snapshot',async()=>{
+ let allowed=true;
+ const cache=createSessionApiCache({origin,request:async()=>allowed?json(1):Response.json({}, {status:401})});
+ const path='/api/quick-notes';
+ await cache.fetch(path);cache.markStale();allowed=false;
+ assert.equal((await cache.fetch(path,{}, {force:true})).status,401);
+ assert.equal((await cache.fetch(path,{}, {stale:true})).status,401);
+});
