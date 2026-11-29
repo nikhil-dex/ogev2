@@ -171,3 +171,23 @@ test('client-supplied nonce cannot select the server CSP nonce', async ({ reques
   expect(effectiveNonce).not.toBe(attackerNonce);
   expect(result.headers()['content-security-policy']).toBeUndefined();
 });
+
+
+test('public legal pages are accessible before sign-in and fit desktop/mobile', async ({ page }) => {
+  await page.goto('/register');
+  const legalNav = page.getByRole('navigation', { name: 'Legal and support' });
+  for (const [name, path] of [['Privacy Policy', '/privacy'], ['Terms of Use', '/terms'], ['Support', '/support']]) {
+    await expect(legalNav.getByRole('link', { name })).toHaveAttribute('href', path);
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(200);
+    expect(new URL(page.url()).pathname).toBe(path);
+    expect(response.headers()['x-content-type-options']).toBe('nosniff');
+    await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Legal and support' })).toBeVisible();
+    const sizes = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+    }));
+    expect(sizes.document).toBeLessThanOrEqual(sizes.viewport + 1);
+  }
+});
