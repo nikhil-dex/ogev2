@@ -1,5 +1,6 @@
 'use client';
-import { sessionFetch } from '../../lib/session-api-cache.js';
+import { sessionFetch, readSessionViewState } from '../../lib/session-api-cache.js';
+import { useSessionViewState, useSessionScroll } from './use-session-view-state.js';
 import { useSessionReadRefresh } from './use-session-read-refresh.js';
 import { ActionLoading, LoadingScreen } from './loading-feedback.js';
 
@@ -43,14 +44,15 @@ function formatDate(value) {
 export default function MediaLibrary() {
   const [folders, setFolders] = useState([]);
   const [files, setFiles] = useState([]);
-  const [folderId, setFolderId] = useState(null);
-  const [query, setQuery] = useState('');
-  const [typeFilter, setTypeFilter] = useState('all');
-  const [sortBy, setSortBy] = useState('date');
+  const [folderId, setFolderId] = useSessionViewState('files:folder', null);
+  const [query, setQuery] = useSessionViewState('files:query', '');
+  const [typeFilter, setTypeFilter] = useSessionViewState('files:type', 'all');
+  const [sortBy, setSortBy] = useSessionViewState('files:sort', 'date');
   const [dragging, setDragging] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(null);
   const [retryFiles, setRetryFiles] = useState([]);
   const [loading, setLoading] = useState(true);
+  useSessionScroll('files', !loading);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -78,7 +80,7 @@ export default function MediaLibrary() {
     }
   }, []);
 
-  useEffect(() => { Promise.resolve().then(() => { void loadLibrary(null); }); }, [loadLibrary]);
+  useEffect(() => { Promise.resolve().then(() => { void loadLibrary(readSessionViewState('files:folder') || null); }); }, [loadLibrary]);
   const refreshLibrary = useCallback(async () => {
     if (loading || busy || preview || previewLoading) return;
     const epoch = readEpoch.current;
