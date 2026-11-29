@@ -1,4 +1,5 @@
 'use client';
+import { sessionFetch } from '../../lib/session-api-cache.js';
 import { ActionLoading, LoadingScreen } from '../components/loading-feedback.js';
 
 import { useCallback, useEffect, useState } from 'react';
@@ -42,13 +43,13 @@ export default function LearningTracksPage() {
   const [chooser, setChooser] = useState(null);
   const [noteOptions, setNoteOptions] = useState([]);
   const [noteCursor, setNoteCursor] = useState(null);
-  const load = useCallback(async () => {
+  const load = useCallback(async (force = false) => {
     setLoading(true); setError('');
     try {
-      const data = await read(await fetch('/api/learning-tracks', { cache: 'no-store' }));
+      const data = await read(await sessionFetch('/api/learning-tracks', { cache: 'no-store' }, {force}));
       setTracks(data.tracks);
       setNoteLinkingEnabled(data.noteLinkingEnabled === true);
-      try { const list = await read(await fetch('/api/subjects', { cache: 'no-store' })); setSubjects(Array.isArray(list) ? list : []); setSubjectsLoaded(true); } catch { setSubjectsLoaded(false); }
+      try { const list = await read(await sessionFetch('/api/subjects', { cache: 'no-store' }, {force})); setSubjects(Array.isArray(list) ? list : []); setSubjectsLoaded(true); } catch { setSubjectsLoaded(false); }
     }
     catch (err) { setError(err.message); }
     finally { setLoading(false); }
@@ -63,7 +64,7 @@ export default function LearningTracksPage() {
     if (busy) return;
     setBusy(true); setError(''); setMessage('');
     try {
-      const { track } = await read(await fetch('/api/learning-tracks', {
+      const { track } = await read(await sessionFetch('/api/learning-tracks', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...form, videosPerDay: Number(form.videosPerDay),
@@ -83,7 +84,7 @@ export default function LearningTracksPage() {
     }
     setBusy(true); setError(''); setMessage('');
     try {
-      const { track: updated } = await read(await fetch('/api/learning-tracks', {
+      const { track: updated } = await read(await sessionFetch('/api/learning-tracks', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(track.progressMode === 'videoIds'
           ? { id: track.id, action: delta > 0 ? 'complete-video' : 'undo-video',
@@ -110,7 +111,7 @@ export default function LearningTracksPage() {
     if (!window.confirm(prompt)) return;
     setBusy(true); setError(''); setMessage('');
     try {
-      const { track: updated } = await read(await fetch('/api/learning-tracks', {
+      const { track: updated } = await read(await sessionFetch('/api/learning-tracks', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: track.id, action: 'adopt-video-ids',
           expectedUpdatedAt: track.updatedAt, expectedCompleted: track.completedVideos,
@@ -125,7 +126,7 @@ export default function LearningTracksPage() {
     if (busy) return false;
     setBusy(true); setError(''); setMessage('');
     try {
-      const { track: updated } = await read(await fetch('/api/learning-tracks', {
+      const { track: updated } = await read(await sessionFetch('/api/learning-tracks', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: track.id, expectedUpdatedAt: track.updatedAt, ...action }),
       }));
@@ -139,7 +140,7 @@ export default function LearningTracksPage() {
     if (busy) return;
     setBusy(true); setError(''); setMessage('');
     try {
-      const { track: updated } = await read(await fetch('/api/learning-tracks', {
+      const { track: updated } = await read(await sessionFetch('/api/learning-tracks', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: track.id, action: 'set-subject', subjectSlug, expectedUpdatedAt: track.updatedAt }),
       }));
@@ -155,7 +156,7 @@ export default function LearningTracksPage() {
     const startDate = draft.startDate ?? track.startDate ?? '';
     setBusy(true); setError(''); setMessage('');
     try {
-      const { track: updated } = await read(await fetch('/api/learning-tracks', {
+      const { track: updated } = await read(await sessionFetch('/api/learning-tracks', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: track.id, expectedUpdatedAt: track.updatedAt,
           videosPerDay, startDate }),
@@ -177,13 +178,13 @@ export default function LearningTracksPage() {
     if (busy) return;
     setBusy(true); setError(''); setMessage('');
     try {
-      const data = await read(await fetch('/api/learning-tracks/discover?id=' + encodeURIComponent(track.id), { method: discovered[track.id] ? 'POST' : 'GET', cache: 'no-store' }));
+      const data = await read(await sessionFetch('/api/learning-tracks/discover?id=' + encodeURIComponent(track.id), { method: discovered[track.id] ? 'POST' : 'GET', cache: 'no-store' }));
       if (Object.hasOwn(data, 'savedTotalVideos')) setTracks(current => current.map(item => item.id === track.id ? { ...item, totalVideos: data.savedTotalVideos, updatedAt: data.updatedAt } : item));
       setDiscovered((current) => ({ ...current, [track.id]: data }));
       setLinkChecks((current) => Object.fromEntries(Object.entries(current)
         .filter(([key]) => !key.startsWith(track.id + ':'))));
       if (noteLinkingEnabled) {
-        const linked = await read(await fetch('/api/learning-tracks/note-links?trackId=' + encodeURIComponent(track.id), { cache: 'no-store' }));
+        const linked = await read(await sessionFetch('/api/learning-tracks/note-links?trackId=' + encodeURIComponent(track.id), { cache: 'no-store' }));
         setLessonLinks((current) => ({ ...current, [track.id]: linked.links }));
       }
       setMessage(data.stale ? 'Using previously retrieved playlist metadata from ' + new Date(data.fetchedAt).toLocaleString() + '. Refresh is temporarily unavailable.' : 'Playlist lessons loaded.');
@@ -194,7 +195,7 @@ export default function LearningTracksPage() {
     if (!window.confirm('Remove “' + track.title + '” and its progress record?')) return;
     setBusy(true); setError(''); setMessage('');
     try {
-      await read(await fetch('/api/learning-tracks?id=' + encodeURIComponent(track.id), { method: 'DELETE' }));
+      await read(await sessionFetch('/api/learning-tracks?id=' + encodeURIComponent(track.id), { method: 'DELETE' }));
       setTracks((current) => current.filter((item) => item.id !== track.id));
       setDiscovered((current) => {
         const next = { ...current }; delete next[track.id]; return next;
@@ -215,7 +216,7 @@ export default function LearningTracksPage() {
   async function loadNotes(cursor = null, append = false) {
     setBusy(true); setError('');
     try {
-      const data = await read(await fetch('/api/learning-tracks/note-links?mode=notes' +
+      const data = await read(await sessionFetch('/api/learning-tracks/note-links?mode=notes' +
         (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), { cache: 'no-store' }));
       setNoteOptions((current) => append ? [...current, ...data.notes] : data.notes);
       setNoteCursor(data.nextCursor);
@@ -231,7 +232,7 @@ export default function LearningTracksPage() {
     if (!chooser || busy) return;
     setBusy(true); setError(''); setMessage('');
     try {
-      const { link } = await read(await fetch('/api/learning-tracks/note-links', {
+      const { link } = await read(await sessionFetch('/api/learning-tracks/note-links', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...chooser, noteId }),
       }));
@@ -248,7 +249,7 @@ export default function LearningTracksPage() {
     if (!window.confirm('Remove this lesson link? The private GitHub Note will stay unchanged.')) return;
     setBusy(true); setError(''); setMessage('');
     try {
-      await read(await fetch('/api/learning-tracks/note-links?' +
+      await read(await sessionFetch('/api/learning-tracks/note-links?' +
         new URLSearchParams({ trackId: link.trackId, videoId: link.videoId, noteId: link.noteId }), { method: 'DELETE' }));
       setLessonLinks((current) => ({
         ...current, [link.trackId]: (current[link.trackId] || []).filter((item) =>
@@ -263,7 +264,7 @@ export default function LearningTracksPage() {
     if (busy) return;
     setBusy(true); setError(''); setMessage('');
     try {
-      const data = await read(await fetch('/api/learning-tracks/note-links?trackId=' +
+      const data = await read(await sessionFetch('/api/learning-tracks/note-links?trackId=' +
         encodeURIComponent(track.id), { cache: 'no-store' }));
       setLessonLinks((current) => ({ ...current, [track.id]: data.links }));
       setLinkChecks((current) => Object.fromEntries(Object.entries(current)
@@ -278,7 +279,7 @@ export default function LearningTracksPage() {
     const key = link.trackId + ':' + link.videoId;
     setLinkChecks((current) => ({ ...current, [key]: undefined }));
     try {
-      const data = await read(await fetch('/api/learning-tracks/note-links?' +
+      const data = await read(await sessionFetch('/api/learning-tracks/note-links?' +
         new URLSearchParams({ mode: 'verify', trackId: link.trackId, videoId: link.videoId }),
       { cache: 'no-store', headers: { 'X-Oge-Verify-Intent': 'manual' } }));
       setLinkChecks((current) => ({ ...current, [key]: data.status }));
@@ -311,7 +312,7 @@ export default function LearningTracksPage() {
         <button type="submit" disabled={busy}>Add learning track</button>
       </form>
       <section className={styles.panel} aria-label="Your learning tracks">
-        <div className={styles.head}><h2>Your tracks</h2><button type="button" onClick={load} disabled={loading || busy}>Refresh</button></div>
+        <div className={styles.head}><h2>Your tracks</h2><button type="button" onClick={() => load(true)} disabled={loading || busy}>Refresh</button></div>
         {error && <p role="alert" className={styles.error}>{error}</p>}
         {message && <p role="status">{message}</p>}
         {loading && <LoadingScreen label="Loading learning tracks…"/>}

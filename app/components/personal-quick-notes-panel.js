@@ -1,4 +1,5 @@
 'use client';
+import { sessionFetch } from '../../lib/session-api-cache.js';
 
 import Link from 'next/link';
 
@@ -108,7 +109,7 @@ export default function PersonalQuickNotesPanel({ fullPage = false, apiPath = '/
     setLoading(true);
     setError('');
     try {
-      const data = await readResponse(await fetch(apiPath, { cache: 'no-store' }));
+      const data = await readResponse(await sessionFetch(apiPath, { cache: 'no-store' }));
       setNotes(Array.isArray(data) ? data : []);
     } catch (err) {
       setError(err.message || 'Could not load quick notes.');
@@ -129,7 +130,7 @@ export default function PersonalQuickNotesPanel({ fullPage = false, apiPath = '/
         setSavingIds((current) => ({ ...current, [id]: true }));
         let saved = false;
         try {
-          const result = await readResponse(await fetch(apiPath, {
+          const result = await readResponse(await sessionFetch(apiPath, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ id, content,
@@ -164,7 +165,7 @@ export default function PersonalQuickNotesPanel({ fullPage = false, apiPath = '/
     try {
       if (vaultBacked && !pendingCreateId.current)
         pendingCreateId.current = crypto.randomUUID();
-      const note = await readResponse(await fetch(apiPath, {
+      const note = await readResponse(await sessionFetch(apiPath, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content: '',
@@ -191,7 +192,7 @@ export default function PersonalQuickNotesPanel({ fullPage = false, apiPath = '/
     setError('');
     setMessage('');
     try {
-      await readResponse(await fetch(apiPath + '?id=' + encodeURIComponent(note.id) + (vaultBacked ? '&sha=' + encodeURIComponent(note.sha || '') : ''), { method: 'DELETE' }));
+      await readResponse(await sessionFetch(apiPath + '?id=' + encodeURIComponent(note.id) + (vaultBacked ? '&sha=' + encodeURIComponent(note.sha || '') : ''), { method: 'DELETE' }));
       setNotes((current) => current.filter((item) => item.id !== note.id));
       setDirty((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== note.id)));
       setSaveErrors((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== note.id)));
@@ -216,7 +217,7 @@ export default function PersonalQuickNotesPanel({ fullPage = false, apiPath = '/
     setEditSaving(true);
     setError('');
     try {
-      const result = await readResponse(await fetch(apiPath, {
+      const result = await readResponse(await sessionFetch(apiPath, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: editingNote.id, content: editContent,

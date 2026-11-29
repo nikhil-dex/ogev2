@@ -1,4 +1,5 @@
 'use client';
+import { sessionFetch } from '../../lib/session-api-cache.js';
 import { ActionLoading } from './loading-feedback.js';
 
 import { useEffect, useRef, useState } from 'react';
@@ -83,7 +84,7 @@ export default function NoteAttachments({ note, notesApi, onSaved, disabled = fa
   }
   async function link(fileId) {
     const answer = replaceCameraSlot(note.answer, selected, fileId);
-    const saved = await attachmentResponse(await fetch(notesApi, {
+    const saved = await attachmentResponse(await sessionFetch(notesApi, {
       method:'PUT', headers:{'Content-Type':'application/json'},
       body:JSON.stringify({ id:note.id, sha:note.sha, subjectSlug:note.subjectSlug,
         heading:note.heading, tags:note.tags || [], answer }),
@@ -98,7 +99,7 @@ export default function NoteAttachments({ note, notesApi, onSaved, disabled = fa
     try {
       // Verify the revision before uploading to avoid wasting storage when PC
       // edits are already newer. PUT also rechecks the expected SHA.
-      const latest = await attachmentResponse(await fetch(notesApi + '?id=' + encodeURIComponent(note.id), {cache:'no-store'}));
+      const latest = await attachmentResponse(await sessionFetch(notesApi + '?id=' + encodeURIComponent(note.id), {cache:'no-store'}));
       if (latest.sha !== note.sha) {
         // A lost PUT response can still mean success. Recognize the exact
         // intended answer; never overwrite a newer revision.

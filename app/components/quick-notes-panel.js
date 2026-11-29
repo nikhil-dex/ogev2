@@ -1,4 +1,5 @@
 'use client';
+import { sessionFetch } from '../../lib/session-api-cache.js';
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
@@ -65,7 +66,7 @@ export default function QuickNotesPanel({
     setLoading(true);
     setError('');
     try {
-      const data = await readResponse(await fetch(apiPath, { cache: 'no-store' }));
+      const data = await readResponse(await sessionFetch(apiPath, { cache: 'no-store' }));
       setNotes(Array.isArray(data) ? data : []);
     } catch (err) {
       setError(err.message || 'Could not load Quick Notes.');
@@ -80,7 +81,7 @@ export default function QuickNotesPanel({
     setError('');
     setMessage('');
     try {
-      await readResponse(await fetch(apiPath + '?id=' + encodeURIComponent(note.id) +
+      await readResponse(await sessionFetch(apiPath + '?id=' + encodeURIComponent(note.id) +
         (vaultBacked ? '&sha=' + encodeURIComponent(note.sha || '') : ''),
       { method: 'DELETE' }));
       setNotes(current => current.filter(item => item.id !== note.id));

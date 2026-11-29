@@ -1,11 +1,12 @@
 'use client';
+import { sessionFetch } from '../../lib/session-api-cache.js';
 
 import Link from 'next/link';
 
 import { useEffect, useState } from 'react';
 
 async function readJson(url) {
-  const response = await fetch(url, { cache: 'no-store' });
+  const response = await sessionFetch(url, { cache: 'no-store' });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || 'Could not load dashboard data.');
   return data;

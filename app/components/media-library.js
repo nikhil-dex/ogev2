@@ -1,4 +1,5 @@
 'use client';
+import { sessionFetch } from '../../lib/session-api-cache.js';
 import { ActionLoading, LoadingScreen } from './loading-feedback.js';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -62,7 +63,7 @@ export default function MediaLibrary() {
     setLoading(true);
     setError('');
     try {
-      const data = await readResponse(await fetch('/api/vault/media' + (selectedFolder ? '?folderId=' + encodeURIComponent(selectedFolder) : ''), { cache: 'no-store' }));
+      const data = await readResponse(await sessionFetch('/api/vault/media' + (selectedFolder ? '?folderId=' + encodeURIComponent(selectedFolder) : ''), { cache: 'no-store' }));
       setFolders(data.folders || []);
       setFiles(data.files || []);
       setFolderId(data.currentFolderId || null);
@@ -95,7 +96,7 @@ export default function MediaLibrary() {
     if (name === null) return;
     setBusy(true); setError(''); setMessage('');
     try {
-      const folder = await readResponse(await fetch('/api/vault/media', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create-folder', name }) }));
+      const folder = await readResponse(await sessionFetch('/api/vault/media', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create-folder', name }) }));
       setFolders((current) => [...current, folder].sort((a, b) => a.name.localeCompare(b.name)));
       setMessage('Folder created.');
     } catch (err) { setError(err.message || 'Could not create the folder.'); }
@@ -107,7 +108,7 @@ export default function MediaLibrary() {
     if (name === null) return;
     setBusy(true); setError(''); setMessage('');
     try {
-      const updated = await readResponse(await fetch('/api/vault/media', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'rename-folder', id: folder.id, name }) }));
+      const updated = await readResponse(await sessionFetch('/api/vault/media', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'rename-folder', id: folder.id, name }) }));
       setFolders((current) => current.map((item) => item.id === folder.id ? updated : item));
       setMessage('Folder renamed.');
     } catch (err) { setError(err.message || 'Could not rename the folder.'); }
@@ -118,7 +119,7 @@ export default function MediaLibrary() {
     if (!window.confirm(`Remove folder “${folder.name}” and its files from your current library? Earlier versions may remain in GitHub history.`)) return;
     setBusy(true); setError(''); setMessage('');
     try {
-      await readResponse(await fetch('/api/vault/media?id=' + encodeURIComponent(folder.id) + '&type=folder', { method: 'DELETE' }));
+      await readResponse(await sessionFetch('/api/vault/media?id=' + encodeURIComponent(folder.id) + '&type=folder', { method: 'DELETE' }));
       setFolders((current) => current.filter((item) => item.id !== folder.id));
       setMessage('Folder deleted.');
     } catch (err) { setError(err.message || 'Could not delete the folder.'); }
@@ -180,7 +181,7 @@ export default function MediaLibrary() {
           total: selected.length, percent: Math.round(chunks.length / count * 100) });
         for (let part = chunks.length; part < count; part++) {
           const piece = file.slice(part * chunkSize, Math.min(size, (part + 1) * chunkSize));
-          const result = await readResponse(await fetch('/api/vault/media?action=upload-chunk&id=' +
+          const result = await readResponse(await sessionFetch('/api/vault/media?action=upload-chunk&id=' +
             encodeURIComponent(id) + '&part=' + part, {
             method: 'POST',
             headers: { 'Content-Type': 'application/octet-stream' },
@@ -191,7 +192,7 @@ export default function MediaLibrary() {
             total: selected.length, percent: Math.round((part + 1) / count * 100) });
         }
         setUploadProgress({ name: file.name, current: index + 1, total: selected.length, percent: 100, finalizing: true });
-        await readResponse(await fetch('/api/vault/media', {
+        await readResponse(await sessionFetch('/api/vault/media', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             action: 'upload-file', id, name: file.name, type, size, folderId, parts: chunks,
@@ -219,7 +220,7 @@ export default function MediaLibrary() {
     try {
       // Retrieve the authenticated bytes directly; never send private Vault
       // links or file content to an external document preview service.
-      const response = await fetch('/api/vault/media?action=content&id=' +
+      const response = await sessionFetch('/api/vault/media?action=content&id=' +
         encodeURIComponent(file.id), { cache: 'no-store', credentials: 'same-origin' });
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
@@ -247,7 +248,7 @@ export default function MediaLibrary() {
   async function downloadFile(file) {
     setBusy(true); setError('');
     try {
-      const result = await readResponse(await fetch('/api/vault/media?action=download&disposition=attachment&id=' + encodeURIComponent(file.id), { cache: 'no-store' }));
+      const result = await readResponse(await sessionFetch('/api/vault/media?action=download&disposition=attachment&id=' + encodeURIComponent(file.id), { cache: 'no-store' }));
       const link = document.createElement('a');
       link.href = result.url;
       link.download = file.name;
@@ -263,7 +264,7 @@ export default function MediaLibrary() {
     if (name === null || name.trim() === file.name) return;
     setBusy(true); setError(''); setMessage('');
     try {
-      const updated = await readResponse(await fetch('/api/vault/media', {
+      const updated = await readResponse(await sessionFetch('/api/vault/media', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'rename-file', id: file.id, name: name.trim() }),
       }));
@@ -277,10 +278,10 @@ export default function MediaLibrary() {
   async function shareFile(file) {
     setError(''); setMessage('');
     try {
-      const result = await readResponse(await fetch('/api/vault/media?action=download&id=' + encodeURIComponent(file.id), { cache: 'no-store' }));
+      const result = await readResponse(await sessionFetch('/api/vault/media?action=download&id=' + encodeURIComponent(file.id), { cache: 'no-store' }));
       const url = new URL(result.url, window.location.origin).href;
       if (navigator.share && navigator.canShare) {
-        const response = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
+        const response = await sessionFetch(url, { cache: 'no-store', credentials: 'same-origin' });
         if (!response.ok) throw new Error('Could not prepare this file for sharing.');
         const blob = await response.blob();
         const sharedFile = new File([blob], file.name, { type: file.type });
@@ -310,7 +311,7 @@ export default function MediaLibrary() {
     if (!Number.isInteger(index) || index < 0 || index >= choices.length) { setError('Choose a valid destination number.'); return; }
     setBusy(true); setError(''); setMessage('');
     try {
-      await readResponse(await fetch('/api/vault/media', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'move-file', id: file.id, folderId: choices[index].id || null }) }));
+      await readResponse(await sessionFetch('/api/vault/media', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'move-file', id: file.id, folderId: choices[index].id || null }) }));
       setFiles((current) => current.filter((item) => item.id !== file.id));
       setMessage('File moved to ' + choices[index].name + '.');
     } catch (err) { setError(err.message || 'Could not move the file.'); }
@@ -321,7 +322,7 @@ export default function MediaLibrary() {
     if (!window.confirm(`Remove “${file.name}” from your current library? Earlier versions may remain in GitHub history.`)) return;
     setBusy(true); setError(''); setMessage('');
     try {
-      await readResponse(await fetch('/api/vault/media?id=' + encodeURIComponent(file.id), { method: 'DELETE' }));
+      await readResponse(await sessionFetch('/api/vault/media?id=' + encodeURIComponent(file.id), { method: 'DELETE' }));
       setFiles((current) => current.filter((item) => item.id !== file.id));
       if (preview?.id === file.id) setPreview(null);
       setMessage('File deleted.');

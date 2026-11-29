@@ -1,4 +1,5 @@
 'use client';
+import { sessionFetch } from '../../lib/session-api-cache.js';
 import { ActionLoading } from '../components/loading-feedback.js';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -35,7 +36,7 @@ export default function SavedLinksPage() {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch('/api/saved-links', { cache: 'no-store' });
+      const response = await sessionFetch('/api/saved-links', { cache: 'no-store' });
       const data = await readResponse(response);
       setStorage(response.headers.get('X-Oge-Saved-Links-Storage') || '');
       setLinks(Array.isArray(data) ? data : []);
@@ -106,7 +107,7 @@ export default function SavedLinksPage() {
       ...(!editingId && pendingLinkId ? { id: pendingLinkId } : {}),
     };
     try {
-      const response = await fetch('/api/saved-links', {
+      const response = await sessionFetch('/api/saved-links', {
         method: editingId ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(editingId ? { ...payload, id: editingId } : payload),
@@ -146,7 +147,7 @@ export default function SavedLinksPage() {
     setError('');
     setMessage('');
     try {
-      await readResponse(await fetch('/api/saved-links?id=' + encodeURIComponent(link.id), { method: 'DELETE' }));
+      await readResponse(await sessionFetch('/api/saved-links?id=' + encodeURIComponent(link.id), { method: 'DELETE' }));
       setLinks((current) => current.filter((item) => item.id !== link.id).map((item, order) => ({ ...item, order })));
       setMessage('Link deleted.');
     } catch (err) {
@@ -167,7 +168,7 @@ export default function SavedLinksPage() {
     setError('');
     setMessage('');
     try {
-      await readResponse(await fetch('/api/saved-links', {
+      await readResponse(await sessionFetch('/api/saved-links', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ orderedIds: reordered.map((item) => item.id) }),

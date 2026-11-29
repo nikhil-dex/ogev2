@@ -4,6 +4,7 @@ import '../public/style.css';
 import '../public/extra.css';
 import '../public/news.css';
 
+import SessionCacheLifecycle from './components/session-cache-lifecycle.js';
 import NavigationProgress from './components/navigation-progress.js';
 import { siteMetadata } from '../lib/site-metadata.js';
 
@@ -17,7 +18,7 @@ export default async function RootLayout({ children }) {
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: "try { document.documentElement.dataset.theme = localStorage.getItem('theme') || 'dark'; } catch { document.documentElement.dataset.theme = 'dark'; }" }} />
       </head>
-      <body><NavigationProgress />{children}</body>
+      <body><SessionCacheLifecycle /><NavigationProgress />{children}</body>
     </html>
   );
 }

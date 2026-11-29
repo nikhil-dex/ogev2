@@ -125,12 +125,12 @@ export default async function HomePage() {
         </div>
         <div className="hub-grid oge-module-grid">
           {visibleModules.map((item) => (
-            <a key={item.href} className={item.featured ? 'hub-card oge-module-card hub-card-featured' : 'hub-card oge-module-card'} href={item.href === '/notes' ? notesHref : item.href}>
+            <Link key={item.href} className={item.featured ? 'hub-card oge-module-card hub-card-featured' : 'hub-card oge-module-card'} href={item.href === '/notes' ? notesHref : item.href}>
               <div className="oge-module-card-top"><span className="oge-module-icon" aria-hidden="true">{item.icon}</span><span className="hub-card-kicker">{item.number} · {item.group}</span></div>
               <h3>{item.title} <span aria-hidden="true">↗</span></h3>
               <p>{item.description}</p>
               <span className="hub-card-link">Open {item.title} <span aria-hidden="true">→</span></span>
-            </a>
+            </Link>
           ))}
         </div>
       </section>

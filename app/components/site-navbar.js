@@ -1,4 +1,5 @@
 'use client';
+import { sessionFetch } from '../../lib/session-api-cache.js';
 
 import Link from 'next/link';
 
@@ -19,7 +20,7 @@ export default function SiteNavbar({ actions = null, notesHref = '/notes', showN
   useEffect(() => {
     if (showNews !== null) return;
     let cancelled = false;
-    fetch('/api/preferences/features', { cache: 'no-store' })
+    sessionFetch('/api/preferences/features', { cache: 'no-store' })
       .then((response) => response.ok ? response.json() : null)
       .then((result) => { if (!cancelled && typeof result?.news === 'boolean') setNewsPreference(result.news); })
       .catch(() => {});
@@ -34,7 +35,7 @@ export default function SiteNavbar({ actions = null, notesHref = '/notes', showN
         const href = link.href === '/notes' ? notesHref : link.href;
         const active = href === '/' ? pathname === '/' :
           pathname === href || pathname.startsWith(href + '/');
-        return <a href={href} key={link.href} className={'site-navbar-link' + (active ? ' is-active' : '')} aria-current={active ? 'page' : undefined} onClick={() => setMenuOpen(false)}>{link.label}</a>;
+        return <Link href={href} key={link.href} className={'site-navbar-link' + (active ? ' is-active' : '')} aria-current={active ? 'page' : undefined} onClick={() => setMenuOpen(false)}>{link.label}</Link>;
       })}</nav>
       {actions && <div className="site-navbar-actions">{actions}</div>}
     </div>

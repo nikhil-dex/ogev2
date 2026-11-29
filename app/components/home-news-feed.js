@@ -1,4 +1,5 @@
 'use client';
+import { sessionFetch } from '../../lib/session-api-cache.js';
 
 import Link from 'next/link';
 
@@ -31,7 +32,7 @@ export default function HomeNewsFeed() {
     if (manual) setRefreshing(true);
     setError('');
     try {
-      const response = await fetch('/api/news', { cache: 'no-store' });
+      const response = await sessionFetch('/api/news', { cache: 'no-store' }, {force:manual});
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !Array.isArray(data.stories)) throw new Error(data.error || 'News is temporarily unavailable.');
       setStories(data.stories);
