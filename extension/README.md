@@ -17,6 +17,8 @@ OgeFloat is the Chrome Manifest V3 companion to [Oge](https://oge.noyau.in). [Do
 
 ## Security and limitations
 
+[Privacy Policy](https://oge.noyau.in/privacy) · [Terms of Use](https://oge.noyau.in/terms) · [Support](https://oge.noyau.in/support)
+
 - The content script never reads or receives the connection token. The extension's background service worker reads the token from `chrome.storage.local` and talks to token-authenticated OgeNotes APIs.
 - The original Quick Notes endpoint remains available for accounts without a connected Vault. Connected accounts use a separate explicit `/api/extension/vault-note` route that saves directly to their existing private GitHub repository (no permanent Note body is stored in MongoDB).
 - This feature adds Chrome host-page content-script access so the floating widget can be injected. Chrome may display an updated permission notice when the extension reloads.
