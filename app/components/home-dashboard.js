@@ -1,11 +1,12 @@
 'use client';
+import { sessionFetch } from '../../lib/session-api-cache.js';
 
 import Link from 'next/link';
 
 import { useEffect, useState } from 'react';
 
 async function readJson(url) {
-  const response = await fetch(url, { cache: 'no-store' });
+  const response = await sessionFetch(url, { cache: 'no-store' });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || 'Could not load dashboard data.');
   return data;
@@ -29,7 +30,7 @@ export default function HomeDashboard({ vaultMode = false, notesHref = '/notes',
   });
 
   useEffect(() => {
-    let cancelled = false;
+    let cancelled = false, running = false, pending = false;
 
     async function loadDashboard() {
       const [subjectsResult, linksResult, quickNotesResult] = await Promise.all([
@@ -45,7 +46,7 @@ export default function HomeDashboard({ vaultMode = false, notesHref = '/notes',
         // GitHub Notes is the source of truth; the paged response contains
         // the full count even when not all Notes are loaded at once.
         try {
-          const page = await readJson('/api/vault/notes-main?paged=true&limit=25');
+          const page = await readJson('/api/vault/notes-main?paged=true&limit=20');
           if (!Array.isArray(page.notes) || !Number.isSafeInteger(page.total) || page.total < 0)
             throw new Error('Could not read the GitHub Vault Notes count.');
           allNotes = page.notes.map((note) => ({
@@ -84,10 +85,18 @@ export default function HomeDashboard({ vaultMode = false, notesHref = '/notes',
       });
     }
 
-    loadDashboard().catch((error) => {
-      if (!cancelled) setData((current) => ({ ...current, loading: false, error: error.message || 'Could not load dashboard data.' }));
-    });
-    return () => { cancelled = true; };
+    async function refreshDashboard(event) {
+      if (cancelled || (event && (!navigator.onLine || document.visibilityState !== 'visible'))) return;
+      if (event && Array.isArray(event.detail) && !event.detail.some(group => ['notes','links','capture','tracks'].includes(group))) return;
+      if (running) { pending = true; return; }
+      running = true;
+      try { await loadDashboard(); }
+      catch (error) { if (!cancelled) setData(current => ({ ...current, loading: false, error: error.message || 'Could not load dashboard data.' })); }
+      finally { running = false; if (pending && !cancelled) { pending = false; void refreshDashboard(event); } }
+    }
+    void refreshDashboard();
+    window.addEventListener('oge-session-read-refresh', refreshDashboard);
+    return () => { cancelled = true; window.removeEventListener('oge-session-read-refresh', refreshDashboard); };
   }, [vaultMode, quickNotesApi, quickNotesAvailable]);
 
   return (

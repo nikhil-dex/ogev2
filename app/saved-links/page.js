@@ -1,7 +1,10 @@
 'use client';
+import { sessionFetch } from '../../lib/session-api-cache.js';
+import { useSessionViewState, useSessionScroll } from '../components/use-session-view-state.js';
+import { useSessionReadRefresh } from '../components/use-session-read-refresh.js';
 import { ActionLoading } from '../components/loading-feedback.js';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import SiteNavbar from '../components/site-navbar';
 
 async function readResponse(response) {
@@ -20,23 +23,27 @@ export default function SavedLinksPage() {
   const [links, setLinks] = useState([]);
   const [storage, setStorage] = useState('');
   const [pendingLinkId, setPendingLinkId] = useState(null);
-  const [query, setQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('');
+  const [query, setQuery] = useSessionViewState('saved-links:query', '');
+  const [selectedCategory, setSelectedCategory] = useSessionViewState('saved-links:category', '');
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  useSessionScroll('saved-links', !loading);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
+  const readEpoch = useRef(0);
   const loadLinks = useCallback(async () => {
+    const epoch = ++readEpoch.current;
     setLoading(true);
     setError('');
     try {
-      const response = await fetch('/api/saved-links', { cache: 'no-store' });
+      const response = await sessionFetch('/api/saved-links', { cache: 'no-store' }, { stale: true });
       const data = await readResponse(response);
+      if (epoch !== readEpoch.current) return;
       setStorage(response.headers.get('X-Oge-Saved-Links-Storage') || '');
       setLinks(Array.isArray(data) ? data : []);
     } catch (err) {
@@ -51,6 +58,17 @@ export default function SavedLinksPage() {
     Promise.resolve().then(() => { if (active) void loadLinks(); });
     return () => { active = false; };
   }, [loadLinks]);
+
+  const refreshLinks = useCallback(async () => {
+    if (loading || saving || busyId || formOpen) return;
+    const epoch = readEpoch.current;
+    const response = await sessionFetch('/api/saved-links', { cache: 'no-store' }, { force: true });
+    const data = await readResponse(response);
+    if (epoch !== readEpoch.current) return;
+    setStorage(response.headers.get('X-Oge-Saved-Links-Storage') || '');
+    setLinks(Array.isArray(data) ? data : []);
+  }, [loading, saving, busyId, formOpen]);
+  useSessionReadRefresh(refreshLinks, '/api/saved-links', !loading && !saving && !busyId && !formOpen);
 
   const categories = useMemo(() => [...new Set(links.map((link) => String(link.category || '').trim()).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })), [links]);
@@ -97,6 +115,7 @@ export default function SavedLinksPage() {
   async function submitForm(event) {
     event.preventDefault();
     if (saving) return;
+    readEpoch.current++;
     setSaving(true);
     setError('');
     setMessage('');
@@ -106,7 +125,7 @@ export default function SavedLinksPage() {
       ...(!editingId && pendingLinkId ? { id: pendingLinkId } : {}),
     };
     try {
-      const response = await fetch('/api/saved-links', {
+      const response = await sessionFetch('/api/saved-links', {
         method: editingId ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(editingId ? { ...payload, id: editingId } : payload),
@@ -127,6 +146,7 @@ export default function SavedLinksPage() {
   }
 
   async function copyLink(link) {
+    readEpoch.current++;
     setBusyId(link.id);
     setMessage('');
     setError('');
@@ -142,11 +162,12 @@ export default function SavedLinksPage() {
 
   async function deleteLink(link) {
     if (!window.confirm('Delete “' + link.title + '”? This cannot be undone.')) return;
+    readEpoch.current++;
     setBusyId(link.id);
     setError('');
     setMessage('');
     try {
-      await readResponse(await fetch('/api/saved-links?id=' + encodeURIComponent(link.id), { method: 'DELETE' }));
+      await readResponse(await sessionFetch('/api/saved-links?id=' + encodeURIComponent(link.id), { method: 'DELETE' }));
       setLinks((current) => current.filter((item) => item.id !== link.id).map((item, order) => ({ ...item, order })));
       setMessage('Link deleted.');
     } catch (err) {
@@ -160,6 +181,7 @@ export default function SavedLinksPage() {
     const index = links.findIndex((item) => item.id === link.id);
     const target = index + direction;
     if (index < 0 || target < 0 || target >= links.length || busyId) return;
+    readEpoch.current++;
     const reordered = [...links];
     [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
     setLinks(reordered.map((item, order) => ({ ...item, order })));
@@ -167,7 +189,7 @@ export default function SavedLinksPage() {
     setError('');
     setMessage('');
     try {
-      await readResponse(await fetch('/api/saved-links', {
+      await readResponse(await sessionFetch('/api/saved-links', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ orderedIds: reordered.map((item) => item.id) }),

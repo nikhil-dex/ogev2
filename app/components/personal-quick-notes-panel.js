@@ -1,4 +1,6 @@
 'use client';
+import { useSessionReadRefresh } from './use-session-read-refresh.js';
+import { sessionFetch } from '../../lib/session-api-cache.js';
 
 import Link from 'next/link';
 
@@ -99,16 +101,19 @@ export default function PersonalQuickNotesPanel({ fullPage = false, apiPath = '/
   const noteRevisionsRef = useRef(new Map());
   const inFlightRef = useRef(new Set());
   const [saveCycle, setSaveCycle] = useState(0);
+  const readEpoch = useRef(0);
+  const writes = useRef(0);
   const vaultBacked = apiPath === '/api/vault/airnotes';
   useEffect(() => {
     noteRevisionsRef.current = new Map(notes.map((note) => [note.id, note.sha]));
   }, [notes]);
 
   const loadNotes = useCallback(async () => {
+    readEpoch.current++;
     setLoading(true);
     setError('');
     try {
-      const data = await readResponse(await fetch(apiPath, { cache: 'no-store' }));
+      const data = await readResponse(await sessionFetch(apiPath, { cache: 'no-store' }, { stale: true }));
       setNotes(Array.isArray(data) ? data : []);
     } catch (err) {
       setError(err.message || 'Could not load quick notes.');
@@ -119,17 +124,28 @@ export default function PersonalQuickNotesPanel({ fullPage = false, apiPath = '/
 
   useEffect(() => { loadNotes(); }, [loadNotes]);
 
+  const refreshAirNotes = useCallback(async (_silent, isActive) => {
+    if (writes.current || inFlightRef.current.size || document.activeElement?.isContentEditable) return;
+    const epoch = readEpoch.current;
+    const data = await readResponse(await sessionFetch(apiPath, { cache: 'no-store' }, { force: true }));
+    if (!isActive() || epoch !== readEpoch.current || writes.current || inFlightRef.current.size || document.activeElement?.isContentEditable) return;
+    if (Array.isArray(data)) setNotes(data);
+  }, [apiPath]);
+  useSessionReadRefresh(refreshAirNotes, apiPath,
+    !loading && !creating && !openedNote && !editingNote && !editSaving && Object.keys(dirty).length === 0);
+
   useEffect(() => {
     const entries = Object.entries(dirty);
     if (!entries.length) return undefined;
     const timer = setTimeout(async () => {
       await Promise.all(entries.map(async ([id, content]) => {
         if (inFlightRef.current.has(id)) return;
+        readEpoch.current++;
         inFlightRef.current.add(id);
         setSavingIds((current) => ({ ...current, [id]: true }));
         let saved = false;
         try {
-          const result = await readResponse(await fetch(apiPath, {
+          const result = await readResponse(await sessionFetch(apiPath, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ id, content,
@@ -137,7 +153,7 @@ export default function PersonalQuickNotesPanel({ fullPage = false, apiPath = '/
           }));
           if (vaultBacked) noteRevisionsRef.current.set(id, result.sha);
           setNotes((current) => current.map((note) => note.id === id
-            ? { ...note, title: result.title, updatedAt: result.updatedAt,
+            ? { ...note, content, title: result.title, updatedAt: result.updatedAt,
               ...(vaultBacked ? { sha: result.sha } : {}) } : note));
           setSaveErrors((current) => ({ ...current, [id]: '' }));
           setDirty((current) => current[id] === content
@@ -158,13 +174,15 @@ export default function PersonalQuickNotesPanel({ fullPage = false, apiPath = '/
 
   async function addNote() {
     if (creating) return;
+    readEpoch.current++;
+    writes.current++;
     setCreating(true);
     setError('');
     setMessage('');
     try {
       if (vaultBacked && !pendingCreateId.current)
         pendingCreateId.current = crypto.randomUUID();
-      const note = await readResponse(await fetch(apiPath, {
+      const note = await readResponse(await sessionFetch(apiPath, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content: '',
@@ -176,11 +194,13 @@ export default function PersonalQuickNotesPanel({ fullPage = false, apiPath = '/
     } catch (err) {
       setError(err.message || 'Could not create a quick note.');
     } finally {
+      writes.current--;
       setCreating(false);
     }
   }
 
   const updateContent = useCallback((id, content) => {
+    readEpoch.current++;
     setDirty((current) => ({ ...current, [id]: content }));
     setSaveErrors((current) => ({ ...current, [id]: '' }));
     setMessage('');
@@ -188,10 +208,12 @@ export default function PersonalQuickNotesPanel({ fullPage = false, apiPath = '/
 
   const deleteNote = useCallback(async (note) => {
     if (!window.confirm('Delete "' + titleOf(note.content) + '"? This cannot be undone.')) return;
+    readEpoch.current++;
+    writes.current++;
     setError('');
     setMessage('');
     try {
-      await readResponse(await fetch(apiPath + '?id=' + encodeURIComponent(note.id) + (vaultBacked ? '&sha=' + encodeURIComponent(note.sha || '') : ''), { method: 'DELETE' }));
+      await readResponse(await sessionFetch(apiPath + '?id=' + encodeURIComponent(note.id) + (vaultBacked ? '&sha=' + encodeURIComponent(note.sha || '') : ''), { method: 'DELETE' }));
       setNotes((current) => current.filter((item) => item.id !== note.id));
       setDirty((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== note.id)));
       setSaveErrors((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== note.id)));
@@ -200,10 +222,11 @@ export default function PersonalQuickNotesPanel({ fullPage = false, apiPath = '/
       setMessage('AirNote deleted.');
     } catch (err) {
       setError(err.message || 'Could not delete this quick note.');
-    }
+    } finally { writes.current--; }
   }, [apiPath, vaultBacked]);
 
   function openEditor(note) {
+    readEpoch.current++;
     setEditingNote(note);
     setEditContent(note.content || '');
     setOpenedNote(null);
@@ -213,10 +236,12 @@ export default function PersonalQuickNotesPanel({ fullPage = false, apiPath = '/
 
   async function saveEditedNote() {
     if (!editingNote || editSaving) return;
+    readEpoch.current++;
+    writes.current++;
     setEditSaving(true);
     setError('');
     try {
-      const result = await readResponse(await fetch(apiPath, {
+      const result = await readResponse(await sessionFetch(apiPath, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: editingNote.id, content: editContent,
@@ -229,6 +254,7 @@ export default function PersonalQuickNotesPanel({ fullPage = false, apiPath = '/
     } catch (err) {
       setError(err.message || 'Could not save this AirNote.');
     } finally {
+      writes.current--;
       setEditSaving(false);
     }
   }

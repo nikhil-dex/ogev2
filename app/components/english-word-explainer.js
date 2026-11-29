@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { sessionFetch } from '../../lib/session-api-cache.js';
 
 function unique(items) {
   return [...new Set((items || []).filter(Boolean))];
@@ -29,7 +30,7 @@ export default function EnglishWordExplainer() {
     setError('');
     setResult(null);
     try {
-      const response = await fetch(`/api/word-meaning?word=${encodeURIComponent(query)}`, { cache: 'no-store' });
+      const response = await sessionFetch(`/api/word-meaning?word=${encodeURIComponent(query)}`, { cache: 'no-store' });
       const data = await response.json();
       if (!response.ok) {
         throw new Error(data?.error || 'Could not look up that word right now. Please try again.');

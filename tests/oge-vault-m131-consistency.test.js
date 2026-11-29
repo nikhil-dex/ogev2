@@ -122,7 +122,7 @@ test('Home dashboard reads GitHub note count instead of MongoDB notes for Vault 
   assert.match(page, /<HomeDashboard vaultMode=\{/);
   assert.match(page, /notesHref=\{notesHref\}/);
   assert.match(dashboard, /if \(vaultMode\) \{/);
-  assert.match(dashboard, /readJson\('\/api\/vault\/notes-main\?paged=true&limit=25'\)/);
+  assert.match(dashboard, /readJson\('\/api\/vault\/notes-main\?paged=true&limit=20'\)/);
   assert.match(dashboard, /noteCount = page\.total/);
   assert.match(dashboard, /noteCount = null/);
   assert.match(dashboard, /readJson\('\/api\/notes\?subject='/);

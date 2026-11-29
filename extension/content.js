@@ -2,6 +2,13 @@
   // Render the Tracks controls only after the connected server accepts the list request.
   const LEARNING_TRACKS_EXTENSION_PREVIEW = true;
   if (window.top !== window || document.getElementById('oge-floating-toolbelt-host')) return;
+  // A content-free signal tells the website to verify its own session and refresh.
+  chrome.runtime.onMessage?.addListener((message, sender) => {
+    if (sender.id !== chrome.runtime.id || message?.type !== 'OGE_WORKSPACE_CHANGED') return;
+    window.dispatchEvent(new CustomEvent('oge-extension-workspace-changed', {
+      detail: JSON.stringify(message.groups || []),
+    }));
+  });
   const host = document.createElement('div');
   host.id = 'oge-floating-toolbelt-host';
   host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;right:18px;bottom:18px;opacity:1;transition:opacity .45s ease';

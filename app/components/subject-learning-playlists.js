@@ -1,18 +1,27 @@
 'use client';
+import { useSessionReadRefresh } from './use-session-read-refresh.js';
+import { sessionFetch } from '../../lib/session-api-cache.js';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 
 export default function SubjectLearningPlaylists({ subjectSlug, vaultMode, selectedTrack, onSelect }) {
   const [tracks, setTracks] = useState([]);
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/learning-tracks', { cache: 'no-store', signal: controller.signal })
+    sessionFetch('/api/learning-tracks', { cache: 'no-store' })
       .then(response => response.ok ? response.json() : null)
       .then(data => { if (!controller.signal.aborted) setTracks(Array.isArray(data?.tracks) ? data.tracks : []); })
       .catch(() => { if (!controller.signal.aborted) setTracks([]); });
     return () => controller.abort();
   }, [subjectSlug]);
+  const refresh = useCallback(async (_silent, isActive) => {
+    const response = await sessionFetch('/api/learning-tracks', { cache: 'no-store' }, { force: true });
+    if (!response.ok) return;
+    const data = await response.json();
+    if (isActive() && Array.isArray(data?.tracks)) setTracks(data.tracks);
+  }, []);
+  useSessionReadRefresh(refresh, '/api/learning-tracks');
   const assigned = tracks.filter(track => track.subjectSlug === subjectSlug);
   if (!assigned.length) return null;
   return <section className="notes-section" aria-label="Learning playlists in this subject">

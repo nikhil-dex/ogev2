@@ -1,5 +1,6 @@
 'use client';
 
+import { sessionFetch } from '../../lib/session-api-cache.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const ACCENTS = [
@@ -48,7 +49,7 @@ export default function SettingsClient({ accountDeletionEnabled = false, githubV
   const fileRef = useRef(null);
 
   const refreshSubjects = useCallback(async () => {
-    const data = await responseJson(await fetch('/api/subjects', { cache: 'no-store' }));
+    const data = await responseJson(await sessionFetch('/api/subjects', { cache: 'no-store' }));
     setSubjects(Array.isArray(data) ? data : []);
   }, []);
 
@@ -109,7 +110,7 @@ export default function SettingsClient({ accountDeletionEnabled = false, githubV
     setSubjectBusy(true);
     setSubjectMessage('');
     try {
-      const subject = await responseJson(await fetch('/api/subjects', {
+      const subject = await responseJson(await sessionFetch('/api/subjects', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: subjectName }),
       }));
@@ -130,7 +131,7 @@ export default function SettingsClient({ accountDeletionEnabled = false, githubV
     setDeleting(subject.slug);
     setSubjectMessage('');
     try {
-      await responseJson(await fetch('/api/subjects?slug=' + encodeURIComponent(subject.slug), { method: 'DELETE' }));
+      await responseJson(await sessionFetch('/api/subjects?slug=' + encodeURIComponent(subject.slug), { method: 'DELETE' }));
       setSubjects((current) => current.filter((item) => item.slug !== subject.slug));
       setSubjectMessage('Subject and its notes deleted.');
     } catch (error) { setSubjectMessage(error.message); }
