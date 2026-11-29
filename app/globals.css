@@ -1035,7 +1035,9 @@ html[data-theme="dark"] .oge-attachment-picker{background:#202b24;color:#e4ebe6}
 .oge-extension-management{min-width:0;display:grid;gap:16px}
 .oge-extension-hub .oge-extension-instructions h2,.oge-extension-hub .oge-extension-card h2{margin:10px 0 14px}
 .oge-extension-hub .oge-extension-steps li{min-width:0}
-.oge-extension-hub .oge-extension-steps li a{display:inline-flex;margin-top:6px;max-width:100%;white-space:normal}
+.oge-extension-hub .oge-extension-steps li a.oge-primary-link{display:inline-flex;margin-top:6px;max-width:100%;white-space:normal;background:var(--paper);color:var(--ink);border-color:var(--line)}
+.oge-extension-hub .oge-extension-steps li a.oge-primary-link:hover,.oge-extension-hub .oge-extension-steps li a.oge-primary-link:focus-visible{background:var(--paper);color:var(--ink);border-color:var(--green)}
+.oge-extension-hub .oge-extension-steps li a.oge-primary-link:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .oge-extension-hub .oge-extension-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .oge-extension-hub .oge-extension-actions button{max-width:100%;white-space:normal}
 .oge-extension-advanced{border-top:1px solid var(--line);margin-top:20px;padding-top:14px}
