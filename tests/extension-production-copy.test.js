@@ -6,7 +6,12 @@ test('public extension setup does not default to a developer host or specific su
  const [popup, script, content, page, setup, manifestText] = await Promise.all(['extension/popup.html','extension/popup.js','extension/content.js','app/learning-tracks/page.js','app/extension/page.js','extension/manifest.json'].map(read));
  assert.doesNotMatch(popup, /localhost|127\.0\.0\.1/);
  assert.doesNotMatch(script, /baseUrl\.value\s*=\s*['"]http:\/\/localhost/);
- assert.match(script, /baseUrl\.value = ''/);
+ assert.match(script, /baseUrl\.value = DEFAULT_OGE_ORIGIN/);
+ assert.match(script, /const DEFAULT_OGE_ORIGIN = 'https:\/\/oge\.noyau\.in'/);
+ assert.match(script, /saved\.baseUrl \?\? DEFAULT_OGE_ORIGIN/);
+ assert.match(popup, /<details id="advancedConnection">/);
+ assert.match(popup, /id="signInExtension"/);
+ assert.match(setup, /No token copying is required/);
  assert.match(script, /if \(!saved\.baseUrl \|\| !saved\.token\) showTool\('connect'\)/);
  assert.doesNotMatch(content + page, /placeholder="Machine learning course"/i);
  assert.doesNotMatch(setup, /localhost|127\.0\.0\.1/);
