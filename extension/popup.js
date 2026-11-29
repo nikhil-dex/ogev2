@@ -3,6 +3,26 @@ const baseUrl = $('baseUrl');
 const tokenInput = $('token');
 const categoryInput = $('category');
 const statusEl = $('status');
+const draftKeys = ['connectionDraftUrl', 'connectionDraftToken'];
+const touched = new Set();
+let loadingSettings = true;
+let draftWrites = Promise.resolve();
+let activeConnection = null;
+function rememberField(key, field) {
+  field.addEventListener('input', () => {
+    touched.add(key);
+    // Dispatch immediately: the popup may close as soon as focus moves.
+    const write = chrome.storage.session.set({ [key]: field.value });
+    draftWrites = Promise.allSettled([draftWrites, write]);
+    write.catch(() => status('Could not retain this field. Keep the popup open until saving.', true));
+  });
+}
+rememberField(draftKeys[0], baseUrl);
+rememberField(draftKeys[1], tokenInput);
+async function clearConnectionDraft() {
+  await draftWrites;
+  await chrome.storage.session.remove(draftKeys);
+}
 
 const TOOLS = Object.freeze({
   save: { button: 'toolSave', panel: 'savePanel' },
@@ -32,13 +52,24 @@ async function ensureHostPermission(origin) {
   return chrome.permissions.request({ origins: [origin + '/*'] });
 }
 async function loadSettings() {
-  const saved = await chrome.storage.local.get(['baseUrl', 'token', 'category']);
-  if (saved.baseUrl) baseUrl.value = saved.baseUrl;
-  if (saved.token) tokenInput.value = saved.token;
+  const [saved, draft] = await Promise.all([
+    chrome.storage.local.get(['baseUrl', 'token', 'category']),
+    chrome.storage.session.get(draftKeys),
+  ]);
+  activeConnection = saved.baseUrl && saved.token ? { origin:saved.baseUrl, token:saved.token } : null;
+  if (!touched.has(draftKeys[0])) baseUrl.value = draft[draftKeys[0]] ?? saved.baseUrl ?? '';
+  if (!touched.has(draftKeys[1])) tokenInput.value = draft[draftKeys[1]] ?? saved.token ?? '';
   if (saved.category) categoryInput.value = saved.category;
   if (!saved.baseUrl || !saved.token) showTool('connect');
+  else if (touched.size || draftKeys.some(key => Object.hasOwn(draft,key))) showTool('connect');
+  loadingSettings = false;
 }
-function getConnection() {
+function getConnection(useDraft = false) {
+  if (loadingSettings) throw new Error('Connection settings are loading.');
+  if (!useDraft) {
+    if (!activeConnection) throw new Error('Save your connection first, under Connect.');
+    return { origin:normalizeBase(activeConnection.origin), token:activeConnection.token };
+  }
   const origin = normalizeBase(baseUrl.value);
   const token = tokenInput.value.trim();
   if (!/^oge_[A-Za-z0-9_-]{40,60}$/.test(token)) {
@@ -153,9 +184,11 @@ $('refreshLinks').addEventListener('click', () => void loadProfileLinks());
 
 $('saveSettings').addEventListener('click', async () => {
   try {
-    const { origin, token } = getConnection();
+    const { origin, token } = getConnection(true);
     if (!await ensureHostPermission(origin)) throw new Error('Allow this site in the extension permission prompt to connect.');
     await chrome.storage.local.set({ baseUrl: origin, token, category: categoryInput.value.trim().slice(0, 40) });
+    activeConnection = { origin, token };
+    await clearConnectionDraft();
     baseUrl.value = origin;
     status('Connection saved in this browser.');
   } catch (error) { status(error.message || 'Could not save settings.', true); }
@@ -167,6 +200,8 @@ $('resetExtension').addEventListener('click', async () => {
   try {
     // Remove the extension's connection and preferences, not the user's server data.
     await chrome.storage.local.remove(['baseUrl', 'token', 'category']);
+    await clearConnectionDraft();
+    activeConnection = null;
     baseUrl.value = '';
     showTool('connect');
     tokenInput.value = '';
