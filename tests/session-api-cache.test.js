@@ -182,3 +182,31 @@ test('navigation restoration integrates the four browsing modules without storin
  assert.match(hook,/if \(!deepLink && Number.isFinite\(previous\)\)/);
  assert.doesNotMatch(hook,/localStorage|sessionStorage/);
 });
+
+test('extension change hints mark only affected cached groups stale and preserve unrelated snapshots',async()=>{
+ let calls=0,time=100;
+ const cache=createSessionApiCache({origin,now:()=>time,request:async()=>json(++calls)});
+ const read=async(path,options)=>(await (await cache.fetch(path,{},options)).json()).n;
+ await read('/api/quick-notes');await read('/api/learning-tracks');await read('/api/saved-links');
+ cache.markStale(new Set(['capture']));
+ assert.equal(cache.isStale('/api/quick-notes'),true);
+ assert.equal(cache.isStale('/api/learning-tracks'),false);
+ assert.equal(cache.isStale('/api/saved-links'),false);
+ assert.equal(await read('/api/quick-notes',{stale:true}),1);
+ assert.equal(await read('/api/quick-notes',{force:true}),4);
+ assert.equal(await read('/api/saved-links'),3);
+ assert.equal(calls,4);
+});
+test('extension refresh notifications follow successful writes and carry only module hints',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const worker=await readFile(new URL('../extension/service-worker.js',import.meta.url),'utf8');
+ const content=await readFile(new URL('../extension/content.js',import.meta.url),'utf8');
+ const lifecycle=await readFile(new URL('../app/components/session-cache-lifecycle.js',import.meta.url),'utf8');
+ assert.match(worker,/if \(!response.ok\) throw new Error[^\n]+\n  await notifyWorkspaceChanged/);
+ assert.match(worker,/chrome.tabs.query\(\{ url: origin \+ '\/\*' \}\)/);
+ assert.match(worker,/\{ type: 'OGE_WORKSPACE_CHANGED', groups \}/);
+ assert.match(worker,/method === 'GET' \|\| method === 'HEAD'/);
+ assert.match(content,/sender.id !== chrome.runtime.id/);
+ assert.match(lifecycle,/invalidateExtensionGroups\(groups\)/);
+ assert.match(lifecycle,/navigator.onLine&&await verifySessionCacheScope\(\)/);
+});
