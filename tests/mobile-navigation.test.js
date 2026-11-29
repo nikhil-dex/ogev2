@@ -38,3 +38,40 @@ test('mobile navigation excludes public, onboarding and privileged routes', () =
   assert.equal(mobileActiveTab('/saved-links'), 'links');
   assert.equal(mobileActiveTab('/files'), 'more');
 });
+
+
+test('More menu filters available modules using the saved homepage selection', () => {
+  const account = { notesStorage: 'github', vault, homeModules: ['airnotes', 'learning-tracks', 'files'], optionalFeatures: ['dictionary'] };
+  const result = mobileNavigationForAccount(account, env);
+  assert.equal(result.airnotes, true);
+  assert.equal(result.tracks, true);
+  assert.equal(result.files, true);
+  assert.equal(result.quickNotes, false);
+  assert.equal(result.historyHref, null);
+  assert.equal(result.customs, false);
+  assert.equal(result.backup, false);
+  assert.equal(result.extension, false);
+  assert.equal(result.news, false);
+  assert.equal(result.dictionary, true);
+  // The fixed primary tabs are unaffected by More menu preferences.
+  assert.equal(result.notesHref, '/vault/notes');
+  assert.equal(result.revisionHref, '/vault/study');
+});
+
+test('empty module selection hides every optional More module; legacy defaults are preserved', () => {
+  const base = { notesStorage: 'github', vault, optionalFeatures: [] };
+  const empty = mobileNavigationForAccount({ ...base, homeModules: [] }, env);
+  for (const field of ['airnotes', 'quickNotes', 'files', 'customs', 'backup', 'tracks', 'extension', 'news', 'dictionary']) {
+    assert.equal(empty[field], false, field);
+  }
+  assert.equal(empty.historyHref, null);
+  const legacy = mobileNavigationForAccount(base, env);
+  assert.equal(legacy.extension, true);
+  assert.equal(legacy.airnotes, true);
+  assert.equal(legacy.historyHref, '/vault/history');
+  const unavailable = mobileNavigationForAccount({ notesStorage: 'mongodb', homeModules: ['files', 'learning-tracks', 'customs', 'backup'] }, {});
+  assert.equal(unavailable.files, false);
+  assert.equal(unavailable.tracks, false);
+  assert.equal(unavailable.customs, false);
+  assert.equal(unavailable.backup, false);
+});
