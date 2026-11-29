@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { auth } from '../auth.js';
+import { hasActiveExtensionToken } from '../lib/extension-token.js';
 import { getDatabase } from '../lib/mongodb.js';
 import { redirect } from 'next/navigation';
 import ThemeToggle from './components/theme-toggle';
@@ -39,7 +40,7 @@ export default async function HomePage() {
   const captureReady = vaultCaptureAvailable(account);
   const homeModules = parseHomeModules(account.homeModules);
   // A valid account token is not proof that the extension is installed in this browser.
-  const extensionAuthorized = Boolean(account.extensionTokenHash && new Date(account.extensionTokenExpiresAt).getTime() > Date.now());
+  const extensionAuthorized = hasActiveExtensionToken(account);
   const showNews = optionalFeatureEnabled(account.optionalFeatures, 'news');
   const showDictionary = optionalFeatureEnabled(account.optionalFeatures, 'dictionary');
   // Home's Quick Notes widget must share the signed user's selected storage.
