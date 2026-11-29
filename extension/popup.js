@@ -63,6 +63,17 @@ async function ensureHostPermission(origin) {
   if (granted) return true;
   return chrome.permissions.request({ origins: [origin + '/*'] });
 }
+function renderAccount(account) {
+  const connected = Boolean(activeConnection);
+  $('accountHeading').textContent = connected ? 'Your workspace.' : 'Welcome to Oge.';
+  $('accountDescription').textContent = connected ? 'Manage your browser connection.' : 'Sign in to capture notes, save links and track your learning.';
+  $('accountState').textContent = connected ? (account?.name || 'Connected account') + (account?.storage ? ' · ' + account.storage : '') : 'Not connected';
+  $('connectionBadge').textContent = connected ? 'Connected' : 'Signed out';
+  $('connectionBadge').classList.toggle('connected', connected);
+  $('signInExtension').hidden = connected;
+  $('signOutExtension').hidden = !connected;
+  $('signinNote').textContent = connected ? 'Sign out here without signing out of the Oge website.' : 'No manual token or website address needed.';
+}
 async function loadSettings() {
   const [saved, draft] = await Promise.all([
     chrome.storage.local.get(['baseUrl', 'token', 'category', 'extensionAccount']),
@@ -76,7 +87,7 @@ async function loadSettings() {
   if (saved.category) categoryInput.value = saved.category;
   if (!saved.baseUrl || !saved.token) showTool('connect');
   else if (touched.size || draftKeys.some(key => Object.hasOwn(draft,key))) showTool('connect');
-  $('accountState').textContent = activeConnection ? (saved.extensionAccount?.name || 'Connected account') + ' · ' + (saved.extensionAccount?.storage || 'Connected') : 'Not connected';
+  renderAccount(saved.extensionAccount);
   loadingSettings = false;
 }
 function getConnection(useDraft = false) {
@@ -229,7 +240,7 @@ $('signOutExtension').addEventListener('click', async () => {
     baseUrl.value = DEFAULT_OGE_ORIGIN;
     updateOriginLabel();
     $('advancedConnection').open = false;
-    $('accountState').textContent = 'Not connected';
+    renderAccount();
     status('Signed out of this extension. Your website session is unchanged.');
   } catch(error) { status(error.message,true); }
   } finally { actionButton.disabled = false; actionButton.setAttribute('aria-busy','false'); }
@@ -252,7 +263,7 @@ $('saveSettings').addEventListener('click', async () => {
     await clearConnectionDraft();
     baseUrl.value = origin;
     updateOriginLabel();
-    $('accountState').textContent = 'Connected account';
+    renderAccount();
     status('Connection saved in this browser.');
   } catch (error) { status(error.message || 'Could not save settings.', true); }
   } finally { actionButton.disabled = false; actionButton.setAttribute('aria-busy','false'); }
@@ -269,7 +280,7 @@ $('resetExtension').addEventListener('click', async () => {
     baseUrl.value = DEFAULT_OGE_ORIGIN;
     updateOriginLabel();
     $('advancedConnection').open = false;
-    $('accountState').textContent = 'Not connected';
+    renderAccount();
     showTool('connect');
     tokenInput.value = '';
     categoryInput.value = 'Browser';
