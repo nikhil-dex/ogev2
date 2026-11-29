@@ -99,7 +99,7 @@ export default function ExtensionPage() {
             <li><span>02</span><div><strong>Sign in to Oge</strong><p>Click the extension in your toolbar. Select Account → Sign in to Oge and follow the authorization flow. No token copying is required.</p></div></li>
             <li><span>03</span><div><strong>Start capturing</strong><p>Reload your open tabs after installation. Use the toolbar popup for saved pages and profile links, or the floating toolbelt for notes and learning tools.</p></div></li>
           </ol>
-          <p className="oge-settings-note">Already installed? Update your local extension files and click Reload in Chrome's extension manager.</p>
+          <p className="oge-settings-note">Already installed? Update your local extension files and click Reload in Chrome&apos;s extension manager.</p>
         </article>
 
         <div className="oge-extension-management">
