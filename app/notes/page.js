@@ -8,7 +8,7 @@ import SubjectLearningPlaylists from '../components/subject-learning-playlists.j
 import VaultOfflineQueue from '../components/vault-offline-queue';
 import { vaultOfflineQueueKey, enqueueVaultOfflineChange } from '../../lib/oge-vault-offline-queue.js';
 import { markdownHtml } from '../../lib/markdown.js';
-import { pendingCameraCount } from '../../lib/oge-note-attachments.js';
+import { pendingCameraCount, cameraBlocks, attachmentImageUrl } from '../../lib/oge-note-attachments.js';
 import NoteAttachments from '../components/note-attachments.js';
 import { relatedNoteLinks } from '../../lib/oge-note-links.js';
 import { scanAllVaultNoteLinks } from '../../lib/oge-vault-all-note-links.js';
@@ -1311,7 +1311,7 @@ export default function NotesPage({
       @page{margin:16mm}body{font:11pt/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#17231b;max-width:850px;margin:32px auto;padding:0 20px;overflow-wrap:anywhere}
       header{border-bottom:1px solid #d8e0da;padding-bottom:18px;margin-bottom:24px}small{color:#66736a;text-transform:uppercase;letter-spacing:.08em}h1{font-size:26pt;line-height:1.2;margin:10px 0}p{margin:0 0 14px}pre{white-space:pre-wrap;background:#f3f5f3;padding:12px;border-radius:6px}code{font-family:ui-monospace,SFMono-Regular,monospace;background:#f0f3f0;padding:2px 4px}blockquote{border-left:3px solid #71947a;margin-left:0;padding-left:14px;color:#46564a}a{color:#2f6b42}
       @media print{body{margin:0;padding:0}.print-help{display:none}}
-      </style></head><body><header><small>${escapeHtml(subject?.name || 'YOUR LIBRARY')} · OGENOTES</small><h1>${escapeHtml(readerNote.heading || 'Untitled note')}</h1></header><main>${markdownHtml(readerNote.answer || '')}</main><p class="print-help">Use your browser’s Print command to print or save this note as a PDF.</p><script>window.onload=()=>window.print()<\/script></body></html>`);
+      </style></head><body><header><small>${escapeHtml(subject?.name || 'YOUR LIBRARY')} · OGENOTES</small><h1>${escapeHtml(readerNote.heading || 'Untitled note')}</h1></header><main>${vaultMode ? cameraBlocks(readerNote.answer).map(block => block.kind === 'text' ? markdownHtml(block.text) : block.slot.fileId ? '<figure><img style="max-width:100%;max-height:85vh;object-fit:contain" src="' + escapeHtml(new URL(attachmentImageUrl(block.slot.fileId), window.location.origin).href) + '" alt="' + escapeHtml(block.slot.caption || 'Note attachment') + '"><figcaption>' + escapeHtml(block.slot.caption) + '</figcaption></figure>' : '<p>[Image pending] ' + escapeHtml(block.slot.caption) + '</p>').join('') : markdownHtml(readerNote.answer || '')}</main><p class="print-help">Use your browser’s Print command to print or save this note as a PDF.</p><script>window.onload=()=>window.print()<\/script></body></html>`);
     printWindow.document.close();
   }
 

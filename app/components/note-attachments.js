@@ -9,6 +9,7 @@ export default function NoteAttachments({ note, notesApi, onSaved, disabled = fa
   const [selected,setSelected] = useState(null);
   const [photo,setPhoto] = useState(null);
   const [preview,setPreview] = useState('');
+  const previewRef = useRef('');
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
   const [progress,setProgress] = useState('');
@@ -17,21 +18,25 @@ export default function NoteAttachments({ note, notesApi, onSaved, disabled = fa
   const cameraRef = useRef(null), galleryRef = useRef(null);
   const pending = useRef(null);
   const lock = useRef(false);
-  useEffect(() => {
-    if (!photo) { setPreview(''); return; }
-    const url = URL.createObjectURL(photo);
+  useEffect(() => () => {
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+  }, []);
+  function showPhoto(blob) {
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    const url = blob ? URL.createObjectURL(blob) : '';
+    previewRef.current = url;
+    setPhoto(blob);
     setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [photo]);
+  }
 
   function open(slot) {
     if (disabled || lock.current) return;
-    setSelected(slot); setPhoto(null); setLibrary(null); setError(''); setProgress('');
+    setSelected(slot); showPhoto(null); setLibrary(null); setError(''); setProgress('');
     pending.current = null;
   }
   function close() {
     if (lock.current) return;
-    setSelected(null); setPhoto(null); setLibrary(null); setError(''); setProgress('');
+    setSelected(null); showPhoto(null); setLibrary(null); setError(''); setProgress('');
     pending.current = null;
   }
   async function prepare(event) {
@@ -42,14 +47,23 @@ export default function NoteAttachments({ note, notesApi, onSaved, disabled = fa
     try {
       const blob = await compressNoteImage(file);
       pending.current = { id:crypto.randomUUID(), parts:[], folderId:null, uploaded:false };
-      setPhoto(blob); setLibrary(null);
+      showPhoto(blob); setLibrary(null);
     } catch (err) { setError(err.message || 'Choose a supported photo.'); }
+    finally { lock.current = false; setBusy(false); }
+  }
+  async function rotatePhoto() {
+    if (!photo || lock.current || pending.current?.parts.length || pending.current?.uploaded) return;
+    lock.current = true; setBusy(true); setError('');
+    try {
+      showPhoto(await compressNoteImage(photo, 90));
+      pending.current = { id:crypto.randomUUID(), parts:[], folderId:null, uploaded:false };
+    } catch (err) { setError(err.message || 'Could not rotate photo.'); }
     finally { lock.current = false; setBusy(false); }
   }
   async function browse(folderId = null) {
     if (lock.current) return;
     lock.current = true; setBusy(true); setError('');
-    try { setLibrary(await attachmentLibrary(folderId)); setPhoto(null); }
+    try { setLibrary(await attachmentLibrary(folderId)); showPhoto(null); }
     catch (err) { setError(err.message); }
     finally { lock.current = false; setBusy(false); }
   }
@@ -61,7 +75,7 @@ export default function NoteAttachments({ note, notesApi, onSaved, disabled = fa
         heading:note.heading, tags:note.tags || [], answer }),
     }));
     onSaved(saved);
-    setSelected(null); setPhoto(null); setLibrary(null);
+    setSelected(null); showPhoto(null); setLibrary(null);
     pending.current = null;
   }
   async function save(fileId = null, upload = false) {
@@ -125,6 +139,7 @@ export default function NoteAttachments({ note, notesApi, onSaved, disabled = fa
       {preview && <div className="oge-attachment-preview">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={preview} alt="Selected photo preview" />
+        <button type="button" disabled={busy || Boolean(pending.current?.parts.length) || pending.current?.uploaded} onClick={rotatePhoto}>↻ Rotate 90°</button>
         <button type="button" disabled={busy} onClick={() => save(null,true)}>{busy ? 'Saving…' : 'Save image to note'}</button>
       </div>}
       {library && <div className="oge-attachment-library">
