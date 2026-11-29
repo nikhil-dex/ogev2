@@ -70,7 +70,9 @@ function renderAccount(account) {
   $('accountState').textContent = connected ? (account?.name || 'Connected account') + (account?.storage ? ' · ' + account.storage : '') : 'Not connected';
   $('connectionBadge').textContent = connected ? 'Connected' : 'Signed out';
   $('connectionBadge').classList.toggle('connected', connected);
-  $('signInExtension').hidden = connected;
+  $('signInExtension').textContent = connected ? 'Reconnect account →' : 'Sign in to Oge →';
+  $('signInExtension').classList.toggle('secondary', connected);
+  $('signInExtension').hidden = false;
   $('signOutExtension').hidden = !connected;
   $('signinNote').textContent = connected ? 'Sign out here without signing out of the Oge website.' : 'No manual token or website address needed.';
 }
