@@ -18,7 +18,7 @@ export default async function RootLayout({ children }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: "try { document.documentElement.dataset.theme = localStorage.getItem('theme') || 'dark'; } catch { document.documentElement.dataset.theme = 'dark'; }" }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: "try { const theme = localStorage.getItem('theme'); document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark'; } catch { document.documentElement.dataset.theme = 'dark'; }" }} />
       </head>
       <body><SessionCacheLifecycle /><NavigationProgress /><Analytics/>{children}<MobileNavigation /></body>
     </html>
