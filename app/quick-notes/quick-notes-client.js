@@ -3,6 +3,7 @@ import { sessionFetch } from '../../lib/session-api-cache.js';
 import { useSessionReadRefresh } from '../components/use-session-read-refresh.js';
 
 import Link from 'next/link';
+import SiteFooter from '../components/site-footer';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ThemeToggle from '../components/theme-toggle';
 
@@ -126,10 +127,7 @@ export default function QuickNotesClient({ apiPath = '/api/quick-notes' }) {
           </div>
         </section>
       </section>
-      <footer className="oge-footer">
-        <Link className="oge-brand oge-footer-brand" href="/"><span className="oge-brand-mark">O</span><span>OgeNotes</span></Link>
-        <span>Capture it before you forget.</span><Link href="/">Home ↗</Link>
-      </footer>
+      <SiteFooter />
     </main>
   );
 }
