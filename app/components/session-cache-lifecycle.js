@@ -21,9 +21,9 @@ export default function SessionCacheLifecycle(){
    }
   }
   async function refreshVisible(){if(await verifySessionCacheScope())window.dispatchEvent(new Event('oge-session-read-refresh'));}
-  function visibility(){if(document.visibilityState==='hidden')pauseSessionCache();else {const expired=resumeSessionCache();if(expired)void refreshVisible();else void verifySessionCacheScope();}}
+  function visibility(){if(document.visibilityState==='hidden')pauseSessionCache();else {const expired=resumeSessionCache();if(expired||hiddenChange){hiddenChange=false;void refreshVisible();}else void verifySessionCacheScope();}}
   function reconnect(){markSessionCacheStale();void refreshVisible();}
-  let lastHint=0;
+  let lastHint=0,hiddenChange=false;
   const pendingGroups=new Set();
   let hintTimer=null;
   function extensionChanged(event){
@@ -38,10 +38,11 @@ export default function SessionCacheLifecycle(){
     const groups=[...pendingGroups];pendingGroups.clear();
     // Invalidate even in a hidden tab; visible views refresh after session verification.
     invalidateExtensionGroups(groups);
+    lastHint=Date.now();
     if(document.visibilityState==='visible'&&navigator.onLine&&await verifySessionCacheScope())
-     window.dispatchEvent(new CustomEvent('oge-session-read-refresh',{detail:groups}));
+     window.dispatchEvent(new CustomEvent('oge-session-read-refresh',{detail:groups.includes('notes')||groups.includes('tracks')?[...new Set([...groups,'notes','tracks','files'])]:groups}));
+    else hiddenChange=true;
    },Math.max(150,1500-(Date.now()-lastHint)));
-   lastHint=Date.now();
   }
   window.addEventListener('oge-extension-workspace-changed',extensionChanged);
   document.addEventListener('visibilitychange',visibility);
