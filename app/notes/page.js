@@ -665,6 +665,7 @@ export default function NotesPage({
 
   function editNote(note) {
     cancelGeminiReview();
+    listReadEpoch.current++;
     const generation = ++hybridGenerationRef.current;
     setHybridReady(!hybridDrafts || offlineReadOnly || !navigator.onLine);
     setHybridError('');
