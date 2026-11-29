@@ -82,13 +82,16 @@ async function loadSettings() {
 function getConnection(useDraft = false) {
   if (loadingSettings) throw new Error('Connection settings are loading.');
   if (!useDraft) {
-    if (!activeConnection) throw new Error('Save your connection first, under Connect.');
+    if (!activeConnection) throw new Error('Sign in to Oge first, under Account.');
     return { origin:normalizeBase(activeConnection.origin), token:activeConnection.token };
   }
   const origin = normalizeBase(baseUrl.value);
   const token = tokenInput.value.trim();
+  if (activeConnection && origin !== normalizeBase(activeConnection.origin) && token === activeConnection.token) {
+    throw new Error('Use a new token or sign in for this website.');
+  }
   if (!/^oge_[A-Za-z0-9_-]{40,60}$/.test(token)) {
-    throw new Error('Connect your OgeNotes extension token first, under Connect.');
+    throw new Error('Enter a valid manual token or sign in under Account.');
   }
   return { origin, token };
 }
@@ -244,6 +247,7 @@ $('saveSettings').addEventListener('click', async () => {
     const { origin, token } = getConnection(true);
     if (!await ensureHostPermission(origin)) throw new Error('Allow this site in the extension permission prompt to connect.');
     await chrome.storage.local.set({ baseUrl: origin, token, category: categoryInput.value.trim().slice(0, 40) });
+    await chrome.storage.local.remove(['extensionAccount']);
     activeConnection = { origin, token };
     await clearConnectionDraft();
     baseUrl.value = origin;
