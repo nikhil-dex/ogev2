@@ -68,7 +68,10 @@ export default function MediaLibrary() {
     setLoading(true);
     setError('');
     try {
-      const data = await readResponse(await sessionFetch('/api/vault/media' + (selectedFolder ? '?folderId=' + encodeURIComponent(selectedFolder) : ''), { cache: 'no-store' }, { stale: true }));
+      let data = await readResponse(await sessionFetch('/api/vault/media' + (selectedFolder ? '?folderId=' + encodeURIComponent(selectedFolder) : ''), { cache: 'no-store' }, { stale: true }));
+      if (selectedFolder && !data.folders?.some(folder => folder.id === selectedFolder)) {
+        data = await readResponse(await sessionFetch('/api/vault/media', { cache: 'no-store' }));
+      }
       if (epoch !== readEpoch.current) return;
       setFolders(data.folders || []);
       setFiles(data.files || []);
@@ -78,7 +81,7 @@ export default function MediaLibrary() {
     } finally {
       if (epoch === readEpoch.current) setLoading(false);
     }
-  }, []);
+  }, [setFolderId]);
 
   useEffect(() => { Promise.resolve().then(() => { void loadLibrary(readSessionViewState('files:folder') || null); }); }, [loadLibrary]);
   const refreshLibrary = useCallback(async () => {
@@ -90,7 +93,7 @@ export default function MediaLibrary() {
     setFolders(data.folders || []);
     setFiles(data.files || []);
     setFolderId(data.currentFolderId || null);
-  }, [loading, busy, preview, previewLoading, folderId]);
+  }, [loading, busy, preview, previewLoading, folderId, setFolderId]);
   useSessionReadRefresh(refreshLibrary, '/api/vault/media' + (folderId ? '?folderId=' + encodeURIComponent(folderId) : ''), !loading && !busy && !preview && !previewLoading);
   // Revoke private, tab-local preview URLs when the dialog closes or changes.
   useEffect(() => () => {
