@@ -2,6 +2,7 @@
 import { ActionLoading } from '../components/loading-feedback.js';
 
 import Link from 'next/link';
+import { LegalLinks } from '../components/legal-layout';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import SiteNavbar from '../components/site-navbar';
@@ -130,7 +131,7 @@ export default function ExtensionPage() {
           </article>
         </div>
       </section>
-      <footer className="oge-footer"><Link className="oge-brand oge-footer-brand" href="/"><span className="oge-brand-mark">O</span><span>OgeNotes</span></Link><span>Keep the useful things you find.</span><Link href="/saved-links">Saved Links ↗</Link></footer>
+      <footer className="oge-footer"><Link className="oge-brand oge-footer-brand" href="/"><span className="oge-brand-mark">O</span><span>OgeNotes</span></Link><LegalLinks /><Link href="/saved-links">Saved Links ↗</Link></footer>
     </main>
   );
 }
