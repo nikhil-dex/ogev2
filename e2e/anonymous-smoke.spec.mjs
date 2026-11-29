@@ -207,8 +207,9 @@ test('shared footer stays compact and exposes legal links', async ({ page }) => 
 
 
 test('Oge artwork remains visible in both themes on public headers and footer', async ({ page }) => {
+  await page.goto('/register');
   for (const theme of ['light', 'dark']) {
-    await page.addInitScript((value) => localStorage.setItem('theme', value), theme);
+    await page.evaluate((value) => localStorage.setItem('theme', value), theme);
     for (const path of ['/register', '/privacy']) {
       await page.goto(path);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
@@ -219,6 +220,5 @@ test('Oge artwork remains visible in both themes on public headers and footer', 
         await expect(mark).toHaveCSS('background-image', /url\(.*oge-favicon\.png.*\)/);
       }
     }
-    await page.evaluate(() => localStorage.setItem('theme', 'dark'));
   }
 });
