@@ -12,7 +12,7 @@ export async function GET() {
   const db = await getDatabase();
   const user = await db.collection('users').findOne(
     ownerMutationFilter(session.user.id, { sessionVersion: session.user.sessionVersion }),
-    { projection: { optionalFeatures: 1, notesStorage: 1, vault: 1 } },
+    { projection: { optionalFeatures: 1, homeModules: 1, notesStorage: 1, vault: 1 } },
   );
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
   return Response.json({ news: optionalFeatureEnabled(user.optionalFeatures, 'news'), mobileNavigation: mobileNavigationForAccount(user) }, {
