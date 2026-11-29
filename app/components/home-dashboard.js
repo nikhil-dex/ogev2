@@ -46,7 +46,7 @@ export default function HomeDashboard({ vaultMode = false, notesHref = '/notes',
         // GitHub Notes is the source of truth; the paged response contains
         // the full count even when not all Notes are loaded at once.
         try {
-          const page = await readJson('/api/vault/notes-main?paged=true&limit=25');
+          const page = await readJson('/api/vault/notes-main?paged=true&limit=20');
           if (!Array.isArray(page.notes) || !Number.isSafeInteger(page.total) || page.total < 0)
             throw new Error('Could not read the GitHub Vault Notes count.');
           allNotes = page.notes.map((note) => ({
