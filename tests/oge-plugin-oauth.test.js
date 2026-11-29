@@ -37,6 +37,8 @@ test('OAuth is disabled by default and bound to configured client, HTTPS callbac
   assert.equal(pluginOAuthConfig({ ...env, OGE_CHATGPT_PLUGIN_ENABLED: 'false' }), null);
   assert.equal(pluginOAuthConfig({ ...env, OGE_CHATGPT_REDIRECT_URI: 'https://evil.example/callback' }), null);
   assert.equal(authorizationMetadata(config).code_challenge_methods_supported[0], 'S256');
+  assert.equal(authorizationMetadata(config).authorization_response_iss_parameter_supported, true);
+  assert.equal(authorizationMetadata(config).issuer, resourceMetadata(config).authorization_servers[0]);
   assert.equal(resourceMetadata(config).resource, config.resource);
   assert.deepEqual(parseAuthorization(authorization(), config).scopes, ['notes:read','notes:write']);
   for (const [key, invalid] of [['client_id','unknown'], ['redirect_uri','https://evil.example'], ['resource','https://other.example/mcp'], ['code_challenge_method','plain'], ['scope','admin']]) {
