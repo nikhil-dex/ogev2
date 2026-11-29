@@ -67,7 +67,7 @@ export default function QuickNotesPanel({
     if (!silent) setLoading(true);
     setError('');
     try {
-      const data = await readResponse(await sessionFetch(apiPath, { cache: 'no-store' }));
+      const data = await readResponse(await sessionFetch(apiPath, { cache: 'no-store' }, { stale: !silent, force: silent }));
       setNotes(Array.isArray(data) ? data : []);
     } catch (err) {
       setError(err.message || 'Could not load Quick Notes.');
@@ -76,7 +76,7 @@ export default function QuickNotesPanel({
     }
   }, [apiPath]);
   useEffect(() => { Promise.resolve().then(() => { void loadNotes(); }); }, [loadNotes]);
-  useSessionReadRefresh(loadNotes, apiPath);
+  useSessionReadRefresh(loadNotes, apiPath, !loading);
 
   async function deleteNote(note) {
     if (!window.confirm('Delete "' + titleOf(note.content) + '"? This cannot be undone.')) return;
