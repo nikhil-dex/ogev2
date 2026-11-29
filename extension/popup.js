@@ -9,21 +9,21 @@ const touched = new Set();
 let loadingSettings = true;
 let draftWrites = Promise.resolve();
 let activeConnection = null;
-function rememberField(key, field) {
+function rememberField(key, field, onChange) {
   field.addEventListener('input', () => {
     touched.add(key);
+    onChange?.();
     // Dispatch immediately: the popup may close as soon as focus moves.
     const write = chrome.storage.session.set({ [key]: field.value });
     draftWrites = Promise.allSettled([draftWrites, write]);
     write.catch(() => status('Could not retain this field. Keep the popup open until saving.', true));
   });
 }
-rememberField(draftKeys[0], baseUrl);
+rememberField(draftKeys[0], baseUrl, updateOriginLabel);
 rememberField(draftKeys[1], tokenInput);
 function updateOriginLabel() {
   $('connectionOrigin').textContent = baseUrl.value.trim() || DEFAULT_OGE_ORIGIN;
 }
-baseUrl.addEventListener('input', updateOriginLabel);
 $('useDefaultWebsite').addEventListener('click', () => {
   baseUrl.value = DEFAULT_OGE_ORIGIN;
   baseUrl.dispatchEvent(new Event('input'));
