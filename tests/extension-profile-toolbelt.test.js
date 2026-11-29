@@ -45,7 +45,7 @@ test('extension Reset clears only local connection after explicit confirmation',
   assert.match(popup, /id="resetExtension"/);
   assert.match(popup, /Resetting here does not revoke the token on the server/);
   assert.match(script, /window\.confirm\('Reset this OgeNotes extension/);
-  assert.match(script, /chrome\.storage\.local\.remove\(\['baseUrl', 'token', 'category'\]\)/);
+  assert.match(script, /chrome\.storage\.local\.remove\(\['baseUrl', 'token', 'category', 'extensionAccount'\]\)/);
   assert.match(script, /tokenInput\.value = ''/);
   assert.match(script, /categoryInput\.value = 'Browser'/);
   assert.doesNotMatch(script, /chrome\.storage\.local\.clear\(/);
