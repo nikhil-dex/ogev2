@@ -113,7 +113,7 @@ export default function PersonalQuickNotesPanel({ fullPage = false, apiPath = '/
     setLoading(true);
     setError('');
     try {
-      const data = await readResponse(await sessionFetch(apiPath, { cache: 'no-store' }));
+      const data = await readResponse(await sessionFetch(apiPath, { cache: 'no-store' }, { stale: true }));
       setNotes(Array.isArray(data) ? data : []);
     } catch (err) {
       setError(err.message || 'Could not load quick notes.');
