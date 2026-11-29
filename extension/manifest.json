@@ -12,7 +12,8 @@
   ],
   "action": {
     "default_title": "OgeNotes Study Toolbelt",
-    "default_popup": "popup.html"
+    "default_popup": "popup.html",
+    "default_icon": "icons/oge-logo.png"
   },
   "optional_host_permissions": [
     "https://*/*",
@@ -32,6 +33,20 @@
         "content.js"
       ],
       "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "128": "icons/oge-logo.png"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icons/oge-logo.png"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ]
     }
   ]
 }

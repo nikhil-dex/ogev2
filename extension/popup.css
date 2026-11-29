@@ -36,3 +36,5 @@ button.mini-button{padding:8px;font-size:11px}
 .connection-reset small{display:block;margin-top:7px;color:#718073;font-size:10px;line-height:1.6}
 button.danger{background:#fff6f5;border-color:#d8a09b;color:#9d2c26}
 button.danger:hover{background:#ffedea}
+
+header img.mark{display:block;flex:none;object-fit:cover;background:#faf3e7;border-radius:10px}
