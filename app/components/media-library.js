@@ -66,7 +66,7 @@ export default function MediaLibrary() {
     setLoading(true);
     setError('');
     try {
-      const data = await readResponse(await sessionFetch('/api/vault/media' + (selectedFolder ? '?folderId=' + encodeURIComponent(selectedFolder) : ''), { cache: 'no-store' }));
+      const data = await readResponse(await sessionFetch('/api/vault/media' + (selectedFolder ? '?folderId=' + encodeURIComponent(selectedFolder) : ''), { cache: 'no-store' }, { stale: true }));
       if (epoch !== readEpoch.current) return;
       setFolders(data.folders || []);
       setFiles(data.files || []);
@@ -89,7 +89,7 @@ export default function MediaLibrary() {
     setFiles(data.files || []);
     setFolderId(data.currentFolderId || null);
   }, [loading, busy, preview, previewLoading, folderId]);
-  useSessionReadRefresh(refreshLibrary, '/api/vault/media');
+  useSessionReadRefresh(refreshLibrary, '/api/vault/media' + (folderId ? '?folderId=' + encodeURIComponent(folderId) : ''), !loading && !busy && !preview && !previewLoading);
   // Revoke private, tab-local preview URLs when the dialog closes or changes.
   useEffect(() => () => {
     if (preview?.url?.startsWith('blob:')) URL.revokeObjectURL(preview.url);
