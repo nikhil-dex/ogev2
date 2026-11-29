@@ -7,6 +7,7 @@ import { Analytics } from "@vercel/analytics/next"
 
 import SessionCacheLifecycle from './components/session-cache-lifecycle.js';
 import NavigationProgress from './components/navigation-progress.js';
+import MobileNavigation from './components/mobile-navigation.js';
 import { siteMetadata } from '../lib/site-metadata.js';
 
 export const metadata = siteMetadata();
@@ -19,7 +20,7 @@ export default async function RootLayout({ children }) {
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: "try { document.documentElement.dataset.theme = localStorage.getItem('theme') || 'dark'; } catch { document.documentElement.dataset.theme = 'dark'; }" }} />
       </head>
-      <body><SessionCacheLifecycle /><NavigationProgress /><Analytics/>{children}</body>
+      <body><SessionCacheLifecycle /><NavigationProgress /><Analytics/>{children}<MobileNavigation /></body>
     </html>
   );
 }
