@@ -210,3 +210,52 @@ test('extension refresh notifications follow successful writes and carry only mo
  assert.match(lifecycle,/invalidateExtensionGroups\(groups\)/);
  assert.match(lifecycle,/navigator.onLine&&await verifySessionCacheScope\(\)/);
 });
+
+test('original navigation scenario reuses Notes data and browser reload starts a fresh cache',async()=>{
+ let calls=0,time=1000;
+ const request=async()=>json(++calls);
+ const create=()=>createSessionApiCache({origin,now:()=>time,request});
+ let cache=create();
+ const notes='/api/vault/notes-main?paged=true&limit=20';
+ const tracks='/api/learning-tracks';
+ const read=async path=>(await (await cache.fetch(path)).json()).n;
+ // First Notes visit, followed by the first Learning Tracks visit.
+ await Promise.all([read('/api/subjects'),read(notes)]);
+ assert.equal(calls,2);
+ await Promise.all([read('/api/subjects'),read(tracks)]);
+ assert.equal(calls,3);
+ // Return to Notes, then repeat both module visits.
+ for(let i=0;i<5;i++){
+  await Promise.all([read('/api/subjects'),read(notes)]);
+  await Promise.all([read('/api/subjects'),read(tracks)]);
+ }
+ assert.equal(calls,3);
+ // A new in-memory instance represents a full browser reload.
+ cache=create();
+ await Promise.all([read('/api/subjects'),read(notes)]);
+ assert.equal(calls,5);
+});
+test('dashboard subject reads are reused and invalidated after note mutations',async()=>{
+ let calls=0;
+ const cache=createSessionApiCache({origin,request:async()=>json(++calls)});
+ const read=async path=>(await (await cache.fetch(path)).json()).n;
+ const subject='/api/notes?subject=machine-learning';
+ assert.equal(await read(subject),1);
+ assert.equal(await read(subject),1);
+ await cache.fetch('/api/notes',{method:'POST'});
+ assert.equal(await read(subject),3);
+ assert.equal(readPolicy(new URL('/api/notes?subject=a&id=private',origin)),0);
+ assert.equal(readPolicy(new URL('/api/notes?subject=a&subject=b',origin)),0);
+});
+test('cache shares dashboard and Notes first-page requests, but not revision-sensitive reads',async()=>{
+ let calls=0;
+ const cache=createSessionApiCache({origin,request:async()=>json(++calls)});
+ const list='/api/vault/notes-main?paged=true&limit=20';
+ const detail='/api/vault/notes-main?id=123';
+ await Promise.all([cache.fetch(list),cache.fetch(list)]);
+ assert.equal(calls,1);
+ await cache.fetch(detail);await cache.fetch(detail);
+ assert.equal(calls,3);
+ await cache.fetch(list);
+ assert.equal(calls,3);
+});
