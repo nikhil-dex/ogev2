@@ -1,9 +1,7 @@
 import Link from 'next/link';
 import ThemeToggle from './theme-toggle';
+import SiteFooter from './site-footer';
 
-export function LegalLinks() {
-  return <nav className="oge-legal-links" aria-label="Legal and support"><Link href="/privacy">Privacy Policy</Link><Link href="/terms">Terms of Use</Link><Link href="/support">Support</Link></nav>;
-}
 
 export default function LegalLayout({ title, intro, children }) {
   return (
@@ -19,7 +17,7 @@ export default function LegalLayout({ title, intro, children }) {
         <p className="oge-legal-intro">{intro}</p>
         {children}
       </article>
-      <footer className="oge-legal-footer"><span>Oge &amp; OgeFloat</span><LegalLinks /></footer>
+      <SiteFooter compact />
     </main>
   );
 }
