@@ -34,9 +34,10 @@ export function useSessionScroll(key, ready, deepLinkParam = '') {
     if (!ready) return;
     owner.current ??= sessionViewScope();
     const stateKey = key + ':scroll';
+    const pagePath = window.location.pathname;
     let firstFrame = 0, secondFrame = 0, active = true, listening = false;
     const record = () => {
-      writeSessionViewState(stateKey, window.scrollY, owner.current);
+      if (window.location.pathname === pagePath) writeSessionViewState(stateKey, window.scrollY, owner.current);
     };
     function attach() {
       if (!active) return;
@@ -45,7 +46,8 @@ export function useSessionScroll(key, ready, deepLinkParam = '') {
     }
     if (!restored.current) {
       const previous = readSessionViewState(stateKey);
-      const deepLink = deepLinkParam && new URLSearchParams(window.location.search).has(deepLinkParam);
+      const params = new URLSearchParams(window.location.search);
+      const deepLink = deepLinkParam.split(',').some(param => param && params.has(param));
       firstFrame = window.requestAnimationFrame(() => {
         secondFrame = window.requestAnimationFrame(() => {
           if (!active) return;
