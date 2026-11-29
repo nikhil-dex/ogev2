@@ -143,6 +143,7 @@ export default async function SettingsPage() {
             </>}
           />
 
+          <section className="oge-settings-card" aria-labelledby="chatgpt-connection-heading"><div className="oge-settings-card-heading"><div><span className="oge-section-kicker">CONNECTED APPS</span><h2 id="chatgpt-connection-heading">ChatGPT</h2></div></div><p className="oge-settings-description">Manage or revoke the Notes permissions granted to ChatGPT.</p><Link className="oge-primary-link" href="/chatgpt">Manage connection →</Link></section>
           <SiteFooter compact />
         </div>
       </div>
