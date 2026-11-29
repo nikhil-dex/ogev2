@@ -587,12 +587,6 @@
   // Unknown destination is NOT permission to fall back to MongoDB.
   // Wait for the owner's subject list to select the right writer.
   let vaultReady = null;
-  const cameraHint = panel.querySelector('[data-camera-hint]');
-  function updateCameraHint() {
-    const count = (note.value.match(/<camera(?: caption="[^"<>]{0,120}")?\s*\/>/gi) || []).length;
-    cameraHint.hidden = !count;
-    cameraHint.textContent = count ? '📷 ' + count + ' image placeholder(s). Save to a GitHub-backed Note, then open it on mobile to add photos.' : '';
-  }
   let pendingVaultCapture = null;
   // If text changes during a confirmed Save, the next click updates that
   // same GitHub Note instead of creating an accidental duplicate.
@@ -776,9 +770,9 @@
     void syncLessonDestination();
   });
   note.addEventListener('input', () => {
-    updateCameraHint();
     if (!note.value.trim()) draftLessonKey = '';
     else if (!draftLessonKey && !manualLessonDestination) draftLessonKey = currentLessonKey();
+    updateNoteButton();
   });
   function onLessonNavigation() {
     if (currentLessonKey() !== lessonPageKey) void syncLessonDestination();
@@ -786,7 +780,15 @@
   document.addEventListener('yt-navigate-finish', onLessonNavigation);
   window.addEventListener('popstate', onLessonNavigation);
   function updateNoteButton() {
-    updateCameraHint();
+    // Keep the camera indicator optional and independent of the Save state.
+    if (typeof panel !== 'undefined') {
+      const cameraHint = panel.querySelector('[data-camera-hint]');
+      if (cameraHint) {
+        const count = (note.value.match(/<camera(?: caption="[^"<>]{0,120}")?\s*\/>/gi) || []).length;
+        cameraHint.hidden = !count;
+        cameraHint.textContent = count ? '📷 ' + count + ' image placeholder(s). Save to a GitHub-backed Note, then open it on mobile to add photos.' : '';
+      }
+    }
     const contextual = Boolean(lessonDestination || lessonLookupBusy || lessonLookupFailed);
     lessonContext.hidden = !contextual;
     timestampControl.hidden = !lessonDestination;
