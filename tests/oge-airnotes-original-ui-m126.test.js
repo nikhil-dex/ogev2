@@ -31,7 +31,7 @@ test('M126 /airnotes renders original Oge panel instead of redirecting to Quick 
 test('M126 AirNotes uses the SAME original create, read, update and delete UI with SHA in GitHub mode', async () => {
   const panel = await read('../app/components/personal-quick-notes-panel.js');
   assert.match(panel, /apiPath = '\/api\/personal-quick-notes'/);
-  assert.match(panel, /sessionFetch\(apiPath, \{ cache: 'no-store' \}\)/);
+  assert.match(panel, /sessionFetch\(apiPath, \{ cache: 'no-store' \}, \{ stale: true \}\)/);
   assert.match(panel, /vaultBacked = apiPath === '\/api\/vault\/airnotes'/);
   assert.match(panel, /crypto\.randomUUID\(\)/);
   assert.match(panel, /id: pendingCreateId\.current/);
