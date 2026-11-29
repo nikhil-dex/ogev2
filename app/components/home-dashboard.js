@@ -30,7 +30,7 @@ export default function HomeDashboard({ vaultMode = false, notesHref = '/notes',
   });
 
   useEffect(() => {
-    let cancelled = false;
+    let cancelled = false, running = false, pending = false;
 
     async function loadDashboard() {
       const [subjectsResult, linksResult, quickNotesResult] = await Promise.all([
@@ -85,10 +85,18 @@ export default function HomeDashboard({ vaultMode = false, notesHref = '/notes',
       });
     }
 
-    loadDashboard().catch((error) => {
-      if (!cancelled) setData((current) => ({ ...current, loading: false, error: error.message || 'Could not load dashboard data.' }));
-    });
-    return () => { cancelled = true; };
+    async function refreshDashboard(event) {
+      if (cancelled || (event && (!navigator.onLine || document.visibilityState !== 'visible'))) return;
+      if (event && Array.isArray(event.detail) && !event.detail.some(group => ['notes','links','capture','tracks'].includes(group))) return;
+      if (running) { pending = true; return; }
+      running = true;
+      try { await loadDashboard(); }
+      catch (error) { if (!cancelled) setData(current => ({ ...current, loading: false, error: error.message || 'Could not load dashboard data.' })); }
+      finally { running = false; if (pending && !cancelled) { pending = false; void refreshDashboard(event); } }
+    }
+    void refreshDashboard();
+    window.addEventListener('oge-session-read-refresh', refreshDashboard);
+    return () => { cancelled = true; window.removeEventListener('oge-session-read-refresh', refreshDashboard); };
   }, [vaultMode, quickNotesApi, quickNotesAvailable]);
 
   return (
