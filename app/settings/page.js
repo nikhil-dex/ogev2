@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { LegalLinks } from '../components/legal-layout';
 import { auth } from '../../auth.js';
 import { getDatabase } from '../../lib/mongodb.js';
 import { redirect } from 'next/navigation';
@@ -142,7 +143,7 @@ export default async function SettingsPage() {
             </>}
           />
 
-          <footer className="oge-settings-footer"><Link className="oge-brand" href="/"><span className="oge-brand-mark">O</span><span>OgeNotes</span></Link><span>YOUR WORKSPACE · YOUR WAY</span></footer>
+          <footer className="oge-settings-footer"><Link className="oge-brand" href="/"><span className="oge-brand-mark">O</span><span>OgeNotes</span></Link><LegalLinks /></footer>
         </div>
       </div>
     </main>
