@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from './auth.js';
 import { isSameOriginRequest, requiresSameOriginCheck } from './lib/request-origin.js';
+import { loginReturn } from './lib/oge-login-return.js';
 import { applySecurityHeaders, securityHeaderEntries } from './lib/security-headers.js';
 
 const PUBLIC_PATHS = new Set(['/register', '/privacy', '/terms', '/support', '/style.css', '/extra.css', '/news.css', '/favicon.svg', '/oge-favicon.png', '/oge-pwa-icon.png', '/oge-social-sharing.png', '/robots.txt', '/manifest.webmanifest', '/oge-apple-touch-icon.png']);
@@ -23,6 +24,11 @@ function nextWithNonce(request) {
 export default auth((request) => {
   const { pathname } = request.nextUrl;
   if (pathname.startsWith('/api/auth/')) return secure(NextResponse.next());
+  // MCP authenticates individual tool calls with its own scoped bearer grant.
+  if (pathname === '/mcp') return secure(NextResponse.next());
+  // OAuth discovery and token exchange have independent validation, not cookie auth.
+  if (request.method === 'GET' && ['/.well-known/oauth-authorization-server', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(pathname)) return secure(NextResponse.next());
+  if (pathname === '/api/chatgpt/token' && request.method === 'POST') return secure(NextResponse.next());
   // Health endpoint authenticates a separate monitor bearer token in its route.
   // Do not redirect anonymous monitors to the Google sign-in page.
   if (pathname === '/api/health' && request.method === 'GET') return secure(NextResponse.next());
@@ -36,12 +42,12 @@ export default auth((request) => {
   const isPublic = PUBLIC_PATHS.has(pathname);
   if (!request.auth && !isPublic) {
     const login = new URL('/register', request.nextUrl.origin);
-    if (pathname === '/extension/authorize') login.searchParams.set('extensionReturn', pathname + request.nextUrl.search);
+    if (pathname === '/extension/authorize' || pathname === '/chatgpt/authorize') login.searchParams.set('extensionReturn', pathname + request.nextUrl.search);
     return secure(NextResponse.redirect(login));
   }
   if (request.auth && pathname === '/register') {
     const resume = request.nextUrl.searchParams.get('extensionReturn');
-    const target = resume && /^\/extension\/authorize\?[^#]*$/.test(resume) ? resume : '/';
+    const target = loginReturn(resume);
     return secure(NextResponse.redirect(new URL(target, request.nextUrl.origin)));
   }
   if (request.method === 'GET' && !pathname.startsWith('/api/')) return nextWithNonce(request);

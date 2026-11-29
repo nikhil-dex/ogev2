@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { OGE_NOTE_TOOLS, validatePluginArguments } from '../lib/oge-plugin-tools.js';
+import { executeOgeNoteTool, pluginStorage } from '../lib/oge-plugin-notes.js';
+
+test('all tools declare scoped authorization and destructive actions', () => {
+  assert.equal(OGE_NOTE_TOOLS.length, 6);
+  for (const tool of OGE_NOTE_TOOLS) {
+    assert.equal(tool.securitySchemes[0].type, 'oauth2');
+    assert.equal(tool.securitySchemes[0].scopes[0], tool.annotations.readOnlyHint ? 'notes:read' : 'notes:write');
+    assert.equal(tool.inputSchema.additionalProperties, false);
+  }
+  assert.equal(OGE_NOTE_TOOLS.find(t => t.name === 'delete_note').annotations.destructiveHint, true);
+});
+
+test('tool arguments cannot select another owner or omit revision and confirmation', () => {
+  assert.throws(() => validatePluginArguments('get_note', { id: 'abc', ownerId: 'other' }));
+  assert.throws(() => validatePluginArguments('update_note', { id: 'abc', heading: 'A', answer: 'B' }));
+  assert.throws(() => validatePluginArguments('delete_note', { id: 'abc', version: 'v', confirmed: false }));
+  assert.throws(() => validatePluginArguments('create_note', { subjectSlug: 'abc', heading: 'A', answer: ' '.repeat(3) }));
+  assert.doesNotThrow(() => validatePluginArguments('delete_note', { id: 'abc', version: 'v', confirmed: true }));
+});
+
+test('scope checks run before any database access', async () => {
+  const db = { collection() { throw Error('Unexpected database access'); } };
+  await assert.rejects(executeOgeNoteTool(db, null, 'list_subjects', {}), /Authorization required/);
+  await assert.rejects(executeOgeNoteTool(db, { scopes: ['notes:read'] }, 'delete_note', { id: 'abc', version: 'v', confirmed: true }), /Authorization required/);
+});
+
+test('selected disconnected GitHub storage never falls back to MongoDB', () => {
+  assert.equal(pluginStorage({ notesStorage: 'mongodb' }), 'mongodb');
+  assert.throws(() => pluginStorage({ notesStorage: 'github' }), /No MongoDB fallback/);
+  assert.throws(() => pluginStorage({ notesStorage: 'unselected' }), /storage setup/);
+});

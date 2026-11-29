@@ -1,8 +1,9 @@
 'use server';
 import { signIn } from '../../auth.js';
+import { loginReturn } from '../../lib/oge-login-return.js';
 function destination(formData) {
   const value = formData?.get('extensionReturn');
-  return typeof value === 'string' && /^\/extension\/authorize\?[^#]*$/.test(value) ? value : '/';
+  return loginReturn(value);
 }
 export async function signInWithGoogle(formData) {
   await signIn('google', { redirectTo: destination(formData) });

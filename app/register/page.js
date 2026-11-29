@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { auth } from '../../auth.js';
+import { loginReturn } from '../../lib/oge-login-return.js';
 import { redirect } from 'next/navigation';
 import { signInWithGoogle, signInWithGitHub } from './actions.js';
 import PasswordSignIn from './password-sign-in.js';
@@ -13,7 +14,7 @@ export const dynamic = 'force-dynamic';
 export default async function RegisterPage({ searchParams }) {
   const session = await auth();
   const query = await searchParams;
-  const resume = typeof query?.extensionReturn === 'string' && /^\/extension\/authorize\?[^#]*$/.test(query.extensionReturn) ? query.extensionReturn : '/';
+  const resume = loginReturn(query?.extensionReturn);
   if (session?.user?.id) redirect(resume);
 
   return (

@@ -19,6 +19,11 @@ import { inspectVaultImportAttemptEvidenceReadOnly } from '../lib/oge-vault-impo
 import { inspectVaultImportArchiveContentReadOnly } from '../lib/oge-vault-import-archive-proof.js';
 import { approvedVaultImportCommitMessage, validateVaultNotesImportApproval } from '../lib/oge-vault-backup-import-commit.js';
 import { validatedNote } from '../lib/oge-vault-notes.js';
+import { issuePluginCode, exchangePluginCode, authenticatePluginToken, revokePluginGrant, pkceChallenge } from '../lib/oge-plugin-oauth.js';
+import { handlePluginMcp } from '../lib/oge-plugin-mcp.js';
+import { executeOgeNoteTool } from '../lib/oge-plugin-notes.js';
+import { sealDraft } from '../lib/oge-vault-hybrid-drafts.js';
+import { fixture as gitFixture } from './helpers/vault-git-fixture.js';
 
 const uri = process.env.OGE_TEST_MONGODB_URI;
 const realDatabase = { skip: !uri ? 'Set OGE_TEST_MONGODB_URI for isolated replica-set integration tests' : false };
@@ -1127,5 +1132,301 @@ test('real MongoDB blocks GitHub account deletion with standalone unsaved drafts
     );
     assert.equal(await db.collection('users').countDocuments({ googleSub: 'owner-A' }), 1);
     assert.equal(await db.collection('vault_standalone_drafts').countDocuments({ ownerId: 'owner-A' }), 1);
+  });
+});
+
+
+// Exercise the actual OAuth and MCP handlers against disposable MongoDB,
+// with a simulated GitHub Git API for Vault. No production accounts or keys.
+const pluginConfig = { origin: 'https://oge.example.com', resource: 'https://oge.example.com/mcp', clientId: 'test-client', redirectUri: 'https://chatgpt.com/connector_platform_oauth_redirect' };
+async function connectPlugin(db, ownerId, sessionVersion, scopes = ['notes:read', 'notes:write']) {
+  const verifier = randomUUID().replaceAll('-', '') + randomUUID().replaceAll('-', '');
+  const code = await issuePluginCode(db, ownerId, sessionVersion, { ...pluginConfig, challenge: pkceChallenge(verifier), scopes });
+  const params = new URLSearchParams({ grant_type: 'authorization_code', client_id: pluginConfig.clientId, redirect_uri: pluginConfig.redirectUri, resource: pluginConfig.resource, code, code_verifier: verifier });
+  const grant = await exchangePluginCode(db, params, pluginConfig);
+  assert.ok(grant?.access_token);
+  assert.equal(await exchangePluginCode(db, params, pluginConfig), null);
+  return grant.access_token;
+}
+
+function pluginCaller(db, token, options = {}) {
+  return async (name, args = {}) => {
+    const response = await handlePluginMcp(new Request(pluginConfig.resource, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+    }), {
+      config: pluginConfig,
+      authenticate: (header) => authenticatePluginToken(db, header, pluginConfig),
+      execute: (principal, name, args) => executeOgeNoteTool(db, principal, name, args, options),
+    });
+    const body = await response.json();
+    return { status: response.status, result: body.result?.structuredContent, error: body.result?.isError ? body.result.content[0].text : body.error, meta: body.result?._meta };
+  };
+}
+
+test('ChatGPT plugin OAuth to MongoDB Notes CRUD enforces owner, revision, scopes and revocation', realDatabase, async () => {
+  await isolatedDatabase(async (db) => {
+    const subject = randomUUID(), otherSubject = randomUUID();
+    await db.collection('users').insertMany([
+      { googleSub: 'plugin-A', sessionVersion: epochA, notesStorage: 'mongodb' },
+      { googleSub: 'plugin-B', sessionVersion: epochB, notesStorage: 'mongodb' },
+    ]);
+    await db.collection('subjects').insertMany([
+      { ownerId: 'plugin-A', slug: subject, name: 'Synthetic ML' },
+      { ownerId: 'plugin-B', slug: otherSubject, name: 'Private other subject' },
+    ]);
+    const now = new Date();
+    const foreign = await db.collection('notes').insertOne({ ownerId: 'plugin-B', subjectSlug: otherSubject, heading: 'Other owner', answer: 'Private synthetic note', createdAt: now, updatedAt: now });
+    const token = await connectPlugin(db, 'plugin-A', epochA);
+    const call = pluginCaller(db, token);
+    assert.deepEqual((await call('list_subjects')).result.subjects, [{ slug: subject, name: 'Synthetic ML' }]);
+    assert.match((await call('get_note', { id: String(foreign.insertedId) })).error, /not found/i);
+    assert.match((await call('create_note', { subjectSlug: otherSubject, heading: 'Invalid', answer: 'Cannot write' })).error, /Subject not found/);
+    const created = (await call('create_note', { subjectSlug: subject, heading: 'Random forest', answer: 'Initial', tags: ['ML'] })).result;
+    assert.ok(created?.id);
+    assert.equal((await call('get_note', { id: created.id })).result.answer, 'Initial');
+    const list = (await call('list_notes', { subjectSlug: subject })).result;
+    assert.equal(list.notes[0].id, created.id);
+    assert.equal(Object.hasOwn(list.notes[0], 'answer'), false);
+    const changed = (await call('update_note', { id: created.id, version: created.version, heading: 'Random forest', answer: 'Edited' })).result;
+    assert.equal(changed.answer, 'Edited');
+    assert.deepEqual(changed.tags, ['ml']);
+    assert.notEqual(changed.version, created.version);
+    assert.match((await call('delete_note', { id: created.id, version: created.version, confirmed: true })).error, /Note changed/);
+    assert.equal((await call('delete_note', { id: created.id, version: changed.version, confirmed: false })).error.code, -32602);
+    assert.deepEqual((await call('delete_note', { id: created.id, version: changed.version, confirmed: true })).result, { deleted: created.id });
+    assert.equal(await db.collection('notes').countDocuments({ ownerId: 'plugin-A' }), 0);
+    assert.equal(await db.collection('notes').countDocuments({ ownerId: 'plugin-B' }), 1);
+
+    const readOnlyToken = await connectPlugin(db, 'plugin-A', epochA, ['notes:read']);
+    assert.equal((await call('list_subjects')).status, 401);
+    const readOnly = pluginCaller(db, readOnlyToken);
+    const denied = await readOnly('create_note', { subjectSlug: subject, heading: 'Denied', answer: 'No' });
+    assert.match(denied.meta['mcp/www_authenticate'][0], /insufficient_scope/);
+    const principal = await authenticatePluginToken(db, 'Bearer ' + readOnlyToken, pluginConfig);
+    assert.equal(await revokePluginGrant(db, 'plugin-A', epochA), true);
+    assert.equal((await readOnly('list_subjects')).status, 401);
+    await assert.rejects(executeOgeNoteTool(db, principal, 'list_subjects', {}), /expired or revoked/);
+  });
+});
+
+test('ChatGPT plugin Vault CRUD commits through Git API, preserves pins and never stores content in MongoDB', realDatabase, async () => {
+  await isolatedDatabase(async (db) => {
+    const subject = randomUUID();
+    await db.collection('users').insertOne({ googleSub: 'plugin-vault', sessionVersion: epochA, notesStorage: 'github', vault: { status: 'connected', repoId: 12, installationId: 34 } });
+    await db.collection('subjects').insertOne({ ownerId: 'plugin-vault', slug: subject, name: 'Synthetic Vault subject' });
+    const token = await connectPlugin(db, 'plugin-vault', epochA);
+    const f = gitFixture();
+    const modes = [];
+    const options = {
+      env: { OGE_VAULT_MAIN_PREVIEW: 'true', OGE_VAULT_HYBRID_DRAFT_PREVIEW: 'true' },
+      createVaultClient: async (actualDb, identity, mode) => {
+        assert.equal(actualDb, db);
+        assert.deepEqual(identity, { ownerId: 'plugin-vault', sessionVersion: epochA });
+        modes.push(mode.readOnly);
+        return f.client;
+      },
+    };
+    const call = pluginCaller(db, token, options);
+    const created = (await call('create_note', { subjectSlug: subject, heading: 'Vault note', answer: 'Initial' })).result;
+    assert.ok(created?.id);
+    assert.equal((await call('get_note', { id: created.id })).result.answer, 'Initial');
+    assert.equal((await call('list_notes', { subjectSlug: subject })).result.notes[0].id, created.id);
+    const { commitVaultNoteBatch } = await import('../lib/oge-vault-batch.js');
+    const pinned = (await commitVaultNoteBatch(f.client, [{ action: 'update', id: created.id, sha: created.version, note: { subjectId: subject, heading: 'Vault note', answer: 'Initial', pinned: true } }])).results[0];
+    const changed = (await call('update_note', { id: created.id, version: pinned.sha, heading: 'Vault note', answer: 'Edited' })).result;
+    assert.equal(changed.answer, 'Edited');
+    assert.equal(JSON.parse([...f.getFiles().values()][0].text).pinned, true);
+    assert.match((await call('update_note', { id: created.id, version: created.version, heading: 'Stale', answer: 'No' })).error, /Note changed/);
+    assert.deepEqual((await call('delete_note', { id: created.id, version: changed.version, confirmed: true })).result, { deleted: created.id });
+    assert.equal(f.getFiles().size, 0);
+    assert.equal(await db.collection('notes').countDocuments({}), 0);
+    assert.ok(modes.includes(true) && modes.includes(false));
+    await db.collection('users').updateOne({ googleSub: 'plugin-vault' }, { $set: { 'vault.status': 'disconnected' } });
+    assert.match((await call('create_note', { subjectSlug: subject, heading: 'No fallback', answer: 'No' })).error, /No MongoDB fallback/);
+    assert.equal(await db.collection('notes').countDocuments({}), 0);
+  });
+});
+
+async function guardedPluginVault(db) {
+  const ownerId = 'plugin-guard-' + randomUUID(), repoId = 12;
+  const subject = randomUUID();
+  await db.collection('users').insertOne({
+    googleSub: ownerId, sessionVersion: epochA, notesStorage: 'github',
+    vault: { status: 'connected', repoId, installationId: 34 },
+  });
+  await db.collection('subjects').insertOne({ ownerId, slug: subject, name: 'Guarded Vault' });
+  const token = await connectPlugin(db, ownerId, epochA);
+  const f = gitFixture(), writes = [];
+  const gitCall = f.client.call.bind(f.client);
+  f.client.call = async (path, options = {}) => {
+    if (options.method && options.method !== 'GET') writes.push({ path, method: options.method });
+    return gitCall(path, options);
+  };
+  const call = pluginCaller(db, token, {
+    env: { OGE_VAULT_MAIN_PREVIEW: 'true', OGE_VAULT_HYBRID_DRAFT_PREVIEW: 'true' },
+    createVaultClient: async () => f.client,
+  });
+  return { ownerId, repoId, subject, scope: { ownerId, repoId, sessionVersion: epochA }, f, writes, call };
+}
+
+async function assertPluginVaultWritersReleased(db, ctx) {
+  const owner = await db.collection('users').findOne({ googleSub: ctx.ownerId });
+  const subject = await db.collection('subjects').findOne({ ownerId: ctx.ownerId, slug: ctx.subject });
+  assert.equal(owner.vaultActiveDraftWriters, 0);
+  assert.equal(subject.vaultActiveWriters, 0);
+}
+
+function encryptedPluginDraft(ctx, note) {
+  return {
+    ownerId: ctx.ownerId, repoId: ctx.repoId, noteId: note.id,
+    revision: 1, isNew: false, status: 'pending',
+    encrypted: sealDraft({
+      subjectId: ctx.subject, heading: 'Unsaved browser heading', answer: 'Unsaved browser edits',
+      tags: [], favorite: false, baseSha: note.version,
+    }, 'a'.repeat(64)),
+  };
+}
+
+test('ChatGPT plugin Vault mutations preserve a retained import lock without Git writes', realDatabase, async () => {
+  await isolatedDatabase(async (db) => {
+    const ctx = await guardedPluginVault(db);
+    const created = (await ctx.call('create_note', { subjectSlug: ctx.subject, heading: 'Original', answer: 'Committed' })).result;
+    assert.ok(created?.id);
+    await assertPluginVaultWritersReleased(db, ctx);
+    const lock = {
+      operationId: randomUUID(), repoId: ctx.repoId, state: 'github-write-possible',
+      startedAt: new Date(), attemptedAt: new Date(),
+      approvedHead: ctx.f.getHead(), selectedIds: [created.id],
+    };
+    await db.collection('users').updateOne({ googleSub: ctx.ownerId }, { $set: { vaultImportLock: lock } });
+    const head = ctx.f.getHead(), files = [...ctx.f.getFiles()];
+    ctx.writes.length = 0;
+    for (const [name, args] of [
+      ['create_note', { subjectSlug: ctx.subject, heading: 'Blocked', answer: 'Must not save' }],
+      ['update_note', { id: created.id, version: created.version, heading: 'Blocked', answer: 'Must not replace' }],
+      ['delete_note', { id: created.id, version: created.version, confirmed: true }],
+    ]) {
+      const response = await ctx.call(name, args);
+      assert.match(response.error, /import or recovery is in progress/i);
+      assert.equal(response.result, undefined);
+      assert.deepEqual(ctx.writes, []);
+      assert.equal(ctx.f.getHead(), head);
+      assert.deepEqual([...ctx.f.getFiles()], files);
+      assert.deepEqual((await db.collection('users').findOne({ googleSub: ctx.ownerId })).vaultImportLock, lock);
+      await assertPluginVaultWritersReleased(db, ctx);
+    }
+  });
+});
+
+test('ChatGPT plugin Vault update and delete preserve pending encrypted draft bytes', realDatabase, async () => {
+  await isolatedDatabase(async (db) => {
+    const ctx = await guardedPluginVault(db);
+    const created = (await ctx.call('create_note', { subjectSlug: ctx.subject, heading: 'Original', answer: 'Committed' })).result;
+    assert.ok(created?.id);
+    const { insertedId } = await db.collection('vault_drafts').insertOne(encryptedPluginDraft(ctx, created));
+    const draftBefore = await db.collection('vault_drafts').findOne({ _id: insertedId });
+    const head = ctx.f.getHead(), files = [...ctx.f.getFiles()];
+    ctx.writes.length = 0;
+    for (const [name, args] of [
+      ['update_note', { id: created.id, version: created.version, heading: 'Changed', answer: 'Must not replace' }],
+      ['delete_note', { id: created.id, version: created.version, confirmed: true }],
+    ]) {
+      const response = await ctx.call(name, args);
+      assert.match(response.error, /Unsaved edits exist in Oge/);
+      assert.equal(response.result, undefined);
+      assert.deepEqual(ctx.writes, []);
+      assert.equal(ctx.f.getHead(), head);
+      assert.deepEqual([...ctx.f.getFiles()], files);
+      assert.deepEqual(await db.collection('vault_drafts').findOne({ _id: insertedId }), draftBefore);
+      await assertPluginVaultWritersReleased(db, ctx);
+    }
+    assert.equal((await ctx.call('get_note', { id: created.id })).result.answer, 'Committed');
+  });
+});
+
+test('ChatGPT plugin Vault draft guard isolates owner, repository and note', realDatabase, async () => {
+  await isolatedDatabase(async (db) => {
+    const ctx = await guardedPluginVault(db);
+    const created = (await ctx.call('create_note', { subjectSlug: ctx.subject, heading: 'Original', answer: 'Committed' })).result;
+    assert.ok(created?.id);
+    const draft = encryptedPluginDraft(ctx, created);
+    await db.collection('vault_drafts').insertMany([
+      { ...draft, ownerId: 'another-owner' },
+      { ...draft, repoId: ctx.repoId + 1 },
+      { ...draft, noteId: randomUUID() },
+    ]);
+    const draftsBefore = await db.collection('vault_drafts').find({}).sort({ _id: 1 }).toArray();
+    const changed = await ctx.call('update_note', {
+      id: created.id, version: created.version, heading: 'Updated', answer: 'Saved change',
+    });
+    assert.equal(changed.error, undefined);
+    assert.equal(changed.result.answer, 'Saved change');
+    await assertPluginVaultWritersReleased(db, ctx);
+    assert.deepEqual((await ctx.call('delete_note', {
+      id: created.id, version: changed.result.version, confirmed: true,
+    })).result, { deleted: created.id });
+    assert.deepEqual(await db.collection('vault_drafts').find({}).sort({ _id: 1 }).toArray(), draftsBefore);
+    await assertPluginVaultWritersReleased(db, ctx);
+  });
+});
+
+test('ChatGPT plugin Vault write excludes imports and releases owner fences after failure', { ...realDatabase, timeout: 15000 }, async () => {
+  await isolatedDatabase(async (db) => {
+    const ctx = await guardedPluginVault(db);
+    let signalEntered, releaseWrite;
+    const entered = new Promise((resolve) => { signalEntered = resolve; });
+    const hold = new Promise((resolve) => { releaseWrite = resolve; });
+    const gitCall = ctx.f.client.call.bind(ctx.f.client);
+    let held = false;
+    ctx.f.client.call = async (path, options = {}) => {
+      if (!held && path === '/git/trees' && options.method === 'POST') {
+        held = true;
+        signalEntered();
+        await hold;
+      }
+      return gitCall(path, options);
+    };
+    const writing = ctx.call('create_note', { subjectSlug: ctx.subject, heading: 'Held write', answer: 'Committed after release' });
+    let created;
+    try {
+      await Promise.race([
+        entered,
+        writing.then((response) => { throw new Error('Write returned before reaching Git mutation: ' + (response.error || 'unexpected success')); }),
+      ]);
+      assert.equal((await db.collection('users').findOne({ googleSub: ctx.ownerId })).vaultActiveDraftWriters, 1);
+      let importRan = false;
+      await assert.rejects(withVaultOwnerImportExclusive(db, ctx.scope, async () => {
+        importRan = true;
+      }), /active-draft-writers-or-import-locked/);
+      assert.equal(importRan, false);
+      assert.equal((await db.collection('users').findOne({ googleSub: ctx.ownerId })).vaultImportLock, undefined);
+    } finally {
+      releaseWrite();
+      created = (await writing).result;
+    }
+    assert.ok(created?.id);
+    await assertPluginVaultWritersReleased(db, ctx);
+    assert.equal(await withVaultOwnerImportExclusive(db, ctx.scope, async () => 'available'), 'available');
+
+    ctx.writes.length = 0;
+    const stale = await ctx.call('update_note', {
+      id: created.id, version: '0'.repeat(40), heading: 'Stale', answer: 'Must not replace',
+    });
+    assert.match(stale.error, /Note changed/);
+    assert.deepEqual(ctx.writes, []);
+    await assertPluginVaultWritersReleased(db, ctx);
+
+    const head = ctx.f.getHead();
+    ctx.f.failRef.value = true;
+    const rejected = await ctx.call('update_note', {
+      id: created.id, version: created.version, heading: 'Rejected', answer: 'Uncommitted',
+    });
+    assert.ok(rejected.error);
+    assert.equal(rejected.result, undefined);
+    assert.equal(ctx.f.getHead(), head);
+    await assertPluginVaultWritersReleased(db, ctx);
+    assert.equal(await withVaultOwnerImportExclusive(db, ctx.scope, async () => 'available'), 'available');
   });
 });
