@@ -72,7 +72,7 @@ test('Complete ZIP manifest enumerates non-Notes resources and detects concurren
 
 test('New Vault-only workspaces and Customs recovery are wired into home', async () => {
   const home = await readFile(new URL('../app/page.js', import.meta.url), 'utf8');
-  const customs = await readFile(new URL('../app/customs/page.js', import.meta.url), 'utf8');
+  const customs = await readFile(new URL('../app/customs/customs-client.js', import.meta.url), 'utf8');
   const study = await readFile(new URL('../app/api/vault/study/route.js', import.meta.url), 'utf8');
   assert.match(home, /href: '\/vault\/study'/);
   assert.match(home, /href: '\/vault\/backup'/);
