@@ -143,3 +143,42 @@ test('editable views guard silent refresh against active editors, writes and exp
  assert.match(air,/\{ \.\.\.note, content, title: result.title/);
  assert.match(hook,/load\(true,\(\)=>active\)/);
 });
+
+test('navigation preferences are isolated by account and cleared on logout',async()=>{
+ const {setSessionCacheScope,resetSessionCacheIdentity,sessionViewScope,readSessionViewState,writeSessionViewState}=await import('../lib/session-api-cache.js');
+ resetSessionCacheIdentity();
+ try {
+  writeSessionViewState('notes:subject','ignored',null);
+  assert.equal(readSessionViewState('notes:subject'),undefined);
+  setSessionCacheScope('account-A');
+  const a=sessionViewScope();
+  writeSessionViewState('notes:subject','machine-learning',a);
+  writeSessionViewState('notes:scroll',320,a);
+  assert.equal(readSessionViewState('notes:subject'),'machine-learning');
+  assert.equal(readSessionViewState('notes:scroll'),320);
+  setSessionCacheScope('account-B');
+  assert.equal(readSessionViewState('notes:subject'),undefined);
+  writeSessionViewState('notes:subject','old',a);
+  assert.equal(readSessionViewState('notes:subject'),undefined);
+  const b=sessionViewScope();
+  writeSessionViewState('notes:subject','networks',b);
+  resetSessionCacheIdentity();
+  setSessionCacheScope('account-B');
+  assert.equal(readSessionViewState('notes:subject'),undefined);
+  writeSessionViewState('notes:subject','old-session',b);
+  assert.equal(readSessionViewState('notes:subject'),undefined);
+ }finally{resetSessionCacheIdentity();}
+});
+test('navigation restoration integrates the four browsing modules without storing editor content',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const files=['app/notes/page.js','app/saved-links/page.js','app/components/media-library.js','app/learning-tracks/page.js'];
+ for(const path of files){
+  const source=await readFile(new URL('../'+path,import.meta.url),'utf8');
+  assert.match(source,/useSessionViewState\(/);
+  assert.match(source,/useSessionScroll\(/);
+  assert.doesNotMatch(source,/useSessionViewState\([^\n]*(?:draftContent|editContent|:answer|:heading)/);
+ }
+ const hook=await readFile(new URL('../app/components/use-session-view-state.js',import.meta.url),'utf8');
+ assert.match(hook,/if \(!deepLink && Number.isFinite\(previous\)\)/);
+ assert.doesNotMatch(hook,/localStorage|sessionStorage/);
+});
