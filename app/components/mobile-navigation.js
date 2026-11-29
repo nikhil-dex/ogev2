@@ -40,13 +40,13 @@ function WorkspaceDock({ pathname }) {
         if (active) setConfig(data?.mobileNavigation || null);
       } catch { /* Keep the last confirmed routes on a temporary outage. */ }
     }
-    void load();
+    void load(open);
     const refresh = (event) => {
       if (!Array.isArray(event.detail) || event.detail.includes('preferences')) void load(true);
     };
     window.addEventListener('oge-session-read-refresh', refresh);
     return () => { active = false; window.removeEventListener('oge-session-read-refresh', refresh); };
-  }, [pathname]);
+  }, [pathname, open]);
   useEffect(() => {
     if (!open) return;
     function escape(event) {
@@ -73,7 +73,8 @@ function WorkspaceDock({ pathname }) {
     ...(config?.backup ? [['Backup & Recovery', '/vault/backup']] : []),
     ...(config?.news ? [['News', '/news']] : []),
     ...(config?.dictionary ? [['Dictionary', '/dictionary']] : []),
-    ['Browser Extension', '/extension'], ['Profile', '/profile'], ['Settings', '/settings'],
+    ...(config?.extension ? [['Browser Extension', '/extension']] : []),
+    ['Profile', '/profile'], ['Settings', '/settings'],
   ];
   return <div className="oge-mobile-dock">
     {open && <>
