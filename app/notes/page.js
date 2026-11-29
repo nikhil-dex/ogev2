@@ -8,6 +8,8 @@ import SubjectLearningPlaylists from '../components/subject-learning-playlists.j
 import VaultOfflineQueue from '../components/vault-offline-queue';
 import { vaultOfflineQueueKey, enqueueVaultOfflineChange } from '../../lib/oge-vault-offline-queue.js';
 import { markdownHtml } from '../../lib/markdown.js';
+import { pendingCameraCount, cameraBlocks, attachmentImageUrl } from '../../lib/oge-note-attachments.js';
+import NoteAttachments from '../components/note-attachments.js';
 import { relatedNoteLinks } from '../../lib/oge-note-links.js';
 import { scanAllVaultNoteLinks } from '../../lib/oge-vault-all-note-links.js';
 import { readerSequenceForNote } from '../../lib/oge-note-reader-sequence.js';
@@ -1309,7 +1311,7 @@ export default function NotesPage({
       @page{margin:16mm}body{font:11pt/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#17231b;max-width:850px;margin:32px auto;padding:0 20px;overflow-wrap:anywhere}
       header{border-bottom:1px solid #d8e0da;padding-bottom:18px;margin-bottom:24px}small{color:#66736a;text-transform:uppercase;letter-spacing:.08em}h1{font-size:26pt;line-height:1.2;margin:10px 0}p{margin:0 0 14px}pre{white-space:pre-wrap;background:#f3f5f3;padding:12px;border-radius:6px}code{font-family:ui-monospace,SFMono-Regular,monospace;background:#f0f3f0;padding:2px 4px}blockquote{border-left:3px solid #71947a;margin-left:0;padding-left:14px;color:#46564a}a{color:#2f6b42}
       @media print{body{margin:0;padding:0}.print-help{display:none}}
-      </style></head><body><header><small>${escapeHtml(subject?.name || 'YOUR LIBRARY')} · OGENOTES</small><h1>${escapeHtml(readerNote.heading || 'Untitled note')}</h1></header><main>${markdownHtml(readerNote.answer || '')}</main><p class="print-help">Use your browser’s Print command to print or save this note as a PDF.</p><script>window.onload=()=>window.print()<\/script></body></html>`);
+      </style></head><body><header><small>${escapeHtml(subject?.name || 'YOUR LIBRARY')} · OGENOTES</small><h1>${escapeHtml(readerNote.heading || 'Untitled note')}</h1></header><main>${vaultMode ? cameraBlocks(readerNote.answer).map(block => block.kind === 'text' ? markdownHtml(block.text) : block.slot.fileId ? '<figure><img style="max-width:100%;max-height:85vh;object-fit:contain" src="' + escapeHtml(new URL(attachmentImageUrl(block.slot.fileId), window.location.origin).href) + '" alt="' + escapeHtml(block.slot.caption || 'Note attachment') + '"><figcaption>' + escapeHtml(block.slot.caption) + '</figcaption></figure>' : '<p>[Image pending] ' + escapeHtml(block.slot.caption) + '</p>').join('') : markdownHtml(readerNote.answer || '')}</main><p class="print-help">Use your browser’s Print command to print or save this note as a PDF.</p><script>window.onload=()=>window.print()<\/script></body></html>`);
     printWindow.document.close();
   }
 
@@ -1485,6 +1487,7 @@ export default function NotesPage({
                 <span className="card-top"><span className="note-index">NO. {String(index + 1).padStart(2, '0')}</span><span className="note-badges">{note.pinned && <span title="Pinned">📌</span>}{note.favorite && <span title="Favorite">★</span>}</span></span>
                 <span className="note-title">{note.heading}</span>
                 <span className="note-preview">{note.answer}</span>
+                {vaultMode && pendingCameraCount(note.answer) > 0 && <span className="oge-camera-pending">{pendingCameraCount(note.answer)} image(s) pending</span>}
                 <span className="card-tags">{(note.tags || []).map((tag) => <span key={tag} className="tag-chip">{tag}</span>)}</span>
                 <span className="card-bottom">◷ <span>{savedLabel(note.updatedAt || note.createdAt)}</span></span>
               </button>
@@ -1537,6 +1540,7 @@ export default function NotesPage({
           <h2 id="formTitle">{editingId ? 'Edit note' : 'Add a note'}<span className="period">.</span></h2>
           <p className="form-subtitle">{editingId ? 'Update the heading, tags, or answer.' : 'Give it a clear heading and capture what you learned.'}</p>
           <form id="noteForm" onSubmit={saveNote}>
+            {vaultMode && <p className="field-hint">Type {'<camera/>'} in the note body to add a photo later from the reader.</p>}
             <label htmlFor="heading">HEADING</label>
             <input ref={headingRef} id="heading" maxLength={160} placeholder="Enter a note title" value={heading} onChange={(event) => { setHeading(event.target.value); setDraftStatus('Unsaved changes'); }} disabled={hybridDrafts && (!hybridReady || saving)} required />
             <label htmlFor="noteTags">TAGS <span className="field-hint">comma-separated · up to 10</span></label>
@@ -1625,7 +1629,11 @@ export default function NotesPage({
             <p className="eyebrow">{(subjects.find((item) => item.slug === readerNote.subjectSlug) || active)?.name || 'YOUR LIBRARY'}</p>
             <h2 id="readerTitle">{readerNote.heading}</h2>
             <div className="reader-meta">Saved {savedLabel(readerNote.updatedAt || readerNote.createdAt)}</div>
-            <div className="reader-answer" dangerouslySetInnerHTML={{ __html: markdownHtml(readerNote.answer) }} />
+            <div className="reader-answer">{vaultMode ? <NoteAttachments key={readerNote.id + ":" + readerNote.sha} note={readerNote} notesApi={notesApi} disabled={offlineReadOnly} onSaved={saved => {
+              setNotes(existing => mergeRecentVaultNotes(existing, [saved]));
+              setReaderNote(current => current?.id === saved.id ? saved : current);
+              rememberSavedNote(saved.id);
+            }} /> : <div dangerouslySetInnerHTML={{ __html: markdownHtml(readerNote.answer) }} />}</div>
             {(readerNote.tags || []).length > 0 && <div className="reader-tags">{readerNote.tags.map((tag) => <span key={tag} className="tag-chip">{tag}</span>)}</div>}
             <section className="note-links-section" aria-label="Linked notes">
               <h3>Linked notes</h3>
