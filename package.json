@@ -45,15 +45,16 @@
     "vault:quarantine:verify-producer-provenance": "node scripts/verify-vault-quarantine-producer-provenance.mjs"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "mongodb": "^6.21.0",
     "next": "^16.4.1",
+    "next-auth": "beta",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "next-auth": "beta"
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
     "eslint": "^9.0.0",
-    "eslint-config-next": "^16.4.1",
-    "@playwright/test": "1.65.1"
+    "eslint-config-next": "^16.4.1"
   }
 }
