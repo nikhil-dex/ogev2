@@ -4,6 +4,7 @@ import { getDatabase } from '../../lib/mongodb.js';
 import { ownerMutationFilter } from '../../lib/active-owner-mutation.js';
 import { standaloneNotesDestination } from '../../lib/oge-vault-workspace-routing.js';
 
+export const metadata = { title: "AirNotes", description: "A workspace for longer thoughts, drafts and ideas." };
 export const dynamic = 'force-dynamic';
 
 /**

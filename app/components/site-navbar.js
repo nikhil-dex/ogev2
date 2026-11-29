@@ -27,7 +27,7 @@ export default function SiteNavbar({ actions = null, notesHref = '/notes', showN
   }, [showNews]);
   const newsEnabled = showNews ?? newsPreference ?? true;
   return <><header className="site-navbar">
-    <Link className="brand" href="/" aria-label="OgeNotes home" onClick={() => setMenuOpen(false)}><span className="brand-mark" aria-hidden="true">O</span><span>Oge<span className="brand-light">Notes</span></span></Link>
+    <Link className="brand" href="/" aria-label="OgeNotes home" onClick={() => setMenuOpen(false)}><span className="brand-mark oge-artwork-mark" aria-hidden="true" /><span>Oge<span className="brand-light">Notes</span></span></Link>
     <button className="site-navbar-toggle" type="button" aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={menuOpen} aria-controls="site-navbar-content" onClick={() => setMenuOpen((open) => !open)}><span aria-hidden="true">{menuOpen ? '×' : '☰'}</span></button>
     <div id="site-navbar-content" className={'site-navbar-content' + (menuOpen ? ' is-open' : '')}>
       <nav className="site-navbar-links" aria-label="Main navigation">{links.filter((link) => link.href !== '/news' || newsEnabled).map((link) => {

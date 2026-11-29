@@ -991,3 +991,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .oge-wizard-optional-features .oge-onboarding-description{margin-bottom:13px}
 .oge-wizard-optional-features .oge-wizard-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:600px){.oge-wizard-optional-features .oge-wizard-choice-grid{grid-template-columns:1fr}}
+
+/* Shared Oge artwork; retain existing mark dimensions and layout. */
+.brand-mark.oge-artwork-mark,
+.oge-retro-brand .oge-retro-logo.oge-artwork-mark { background: #faf3e7 url('/oge-favicon.png') center / cover no-repeat; }

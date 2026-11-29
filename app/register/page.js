@@ -4,7 +4,9 @@ import { redirect } from 'next/navigation';
 import { signInWithGoogle, signInWithGitHub } from './actions.js';
 import PasswordSignIn from './password-sign-in.js';
 
-export const metadata = { title: 'Sign in' };
+import { publicEntryMetadata } from '../../lib/site-metadata.js';
+
+export const metadata = publicEntryMetadata();
 export const dynamic = 'force-dynamic';
 
 export default async function RegisterPage({ searchParams }) {
@@ -17,7 +19,7 @@ export default async function RegisterPage({ searchParams }) {
       <div className="oge-retro-wrap">
         <header className="oge-retro-header">
           <Link className="oge-retro-brand" href="/" aria-label="OgeNotes home">
-            <span className="oge-retro-logo" aria-hidden="true">O<span>✳</span></span>
+            <span className="oge-retro-logo oge-artwork-mark" aria-hidden="true" />
             <span>OGE<span>NOTES</span></span>
           </Link>
           <span className="oge-retro-header-caption">YOUR LITTLE CORNER OF THE INTERNET <span aria-hidden="true">✦</span> EST. 2026</span>

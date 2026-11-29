@@ -9,7 +9,7 @@ test('M125 GitHub Notes renders original Oge Notes page directly without duplica
   const wrapper = await read('../app/vault/notes/page.js');
   const notes = await read('../app/notes/page.js');
   assert.match(wrapper, /<NotesPage notesApi="\/api\/vault\/notes-main" vaultMode/);
-  assert.match(wrapper, /export const metadata = \{ title: 'Oge · Notes' \}/);
+  assert.match(wrapper, /export const metadata = \{ title: 'Notes', description: '[^']+' \}/);
   assert.doesNotMatch(wrapper, /Return to Oge Vault|oge-vault-editor-back|workspace preview/);
   assert.doesNotMatch(notes, /GITHUB VAULT PREVIEW|Temporary encrypted drafts autosave to MongoDB|oge-vault-editor-notice/);
   assert.match(notes, /<main className="shell">/);
