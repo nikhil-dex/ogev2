@@ -1,8 +1,9 @@
 'use client';
 import { sessionFetch } from '../../lib/session-api-cache.js';
+import { useSessionReadRefresh } from '../components/use-session-read-refresh.js';
 import { ActionLoading, LoadingScreen } from '../components/loading-feedback.js';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import SiteNavbar from '../components/site-navbar';
 import TrackTopics from './track-topics.js';
 import { flexibleStudyPlan } from '../../lib/learning-track-flexible-plan.js';
@@ -27,9 +28,13 @@ export default function LearningTracksPage() {
     return () => { active = false; };
   }, []);
   const [form, setForm] = useState({ title: '', url: '', videosPerDay: '2', totalVideos: '', subjectSlug: '' });
+  const scrolledTrack = useRef(null);
   useEffect(() => {
     const track = new URLSearchParams(window.location.search).get('track');
-    if (track && /^[a-f0-9-]{36}$/i.test(track)) document.getElementById('track-' + track)?.scrollIntoView({ block: 'start' });
+    if (track && /^[a-f0-9-]{36}$/i.test(track) && scrolledTrack.current !== track) {
+      const element = document.getElementById('track-' + track);
+      if (element) { scrolledTrack.current = track; element.scrollIntoView({ block: 'start' }); }
+    }
   }, [tracks, subjectFilter]);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -43,10 +48,13 @@ export default function LearningTracksPage() {
   const [chooser, setChooser] = useState(null);
   const [noteOptions, setNoteOptions] = useState([]);
   const [noteCursor, setNoteCursor] = useState(null);
+  const readEpoch = useRef(0);
   const load = useCallback(async (force = false) => {
+    const epoch = ++readEpoch.current;
     setLoading(true); setError('');
     try {
       const data = await read(await sessionFetch('/api/learning-tracks', { cache: 'no-store' }, {force}));
+      if (epoch !== readEpoch.current) return;
       setTracks(data.tracks);
       setNoteLinkingEnabled(data.noteLinkingEnabled === true);
       try { const list = await read(await sessionFetch('/api/subjects', { cache: 'no-store' }, {force})); setSubjects(Array.isArray(list) ? list : []); setSubjectsLoaded(true); } catch { setSubjectsLoaded(false); }
@@ -59,9 +67,24 @@ export default function LearningTracksPage() {
     Promise.resolve().then(() => { if (active) void load(); });
     return () => { active = false; };
   }, [load]);
+  const refreshTracks = useCallback(async () => {
+    if (loading || busy || chooser) return;
+    const epoch = readEpoch.current;
+    const [data, list] = await Promise.all([
+      sessionFetch('/api/learning-tracks', { cache: 'no-store' }, { force: true }).then(read),
+      sessionFetch('/api/subjects', { cache: 'no-store' }).then(read),
+    ]);
+    if (epoch !== readEpoch.current) return;
+    setTracks(data.tracks);
+    setNoteLinkingEnabled(data.noteLinkingEnabled === true);
+    setSubjects(Array.isArray(list) ? list : []);
+    setSubjectsLoaded(true);
+  }, [loading, busy, chooser]);
+  useSessionReadRefresh(refreshTracks, '/api/learning-tracks');
   async function create(event) {
     event.preventDefault();
     if (busy) return;
+    readEpoch.current++;
     setBusy(true); setError(''); setMessage('');
     try {
       const { track } = await read(await sessionFetch('/api/learning-tracks', {
@@ -82,6 +105,7 @@ export default function LearningTracksPage() {
     if (track.progressMode === 'videoIds' && !videoId) {
       setError('Discover this playlist before updating individual lessons.'); return;
     }
+    readEpoch.current++;
     setBusy(true); setError(''); setMessage('');
     try {
       const { track: updated } = await read(await sessionFetch('/api/learning-tracks', {
@@ -109,6 +133,7 @@ export default function LearningTracksPage() {
       ? 'Use video-specific completion for this playlist?'
       : 'Confirm that the FIRST ' + track.completedVideos + ' videos in the CURRENT playlist order were already completed. If the creator reordered the playlist, cancel; your old count will remain unchanged.';
     if (!window.confirm(prompt)) return;
+    readEpoch.current++;
     setBusy(true); setError(''); setMessage('');
     try {
       const { track: updated } = await read(await sessionFetch('/api/learning-tracks', {
@@ -124,6 +149,7 @@ export default function LearningTracksPage() {
   }
   async function saveTopics(track, action) {
     if (busy) return false;
+    readEpoch.current++;
     setBusy(true); setError(''); setMessage('');
     try {
       const { track: updated } = await read(await sessionFetch('/api/learning-tracks', {
@@ -138,6 +164,7 @@ export default function LearningTracksPage() {
   }
   async function assignSubject(track, subjectSlug) {
     if (busy) return;
+    readEpoch.current++;
     setBusy(true); setError(''); setMessage('');
     try {
       const { track: updated } = await read(await sessionFetch('/api/learning-tracks', {
@@ -154,6 +181,7 @@ export default function LearningTracksPage() {
     const draft = planDrafts[track.id] || {};
     const videosPerDay = Number(draft.videosPerDay ?? track.videosPerDay);
     const startDate = draft.startDate ?? track.startDate ?? '';
+    readEpoch.current++;
     setBusy(true); setError(''); setMessage('');
     try {
       const { track: updated } = await read(await sessionFetch('/api/learning-tracks', {
@@ -176,6 +204,7 @@ export default function LearningTracksPage() {
   }
   async function discover(track) {
     if (busy) return;
+    readEpoch.current++;
     setBusy(true); setError(''); setMessage('');
     try {
       const data = await read(await sessionFetch('/api/learning-tracks/discover?id=' + encodeURIComponent(track.id), { method: discovered[track.id] ? 'POST' : 'GET', cache: 'no-store' }));
@@ -193,6 +222,7 @@ export default function LearningTracksPage() {
   }
   async function remove(track) {
     if (!window.confirm('Remove “' + track.title + '” and its progress record?')) return;
+    readEpoch.current++;
     setBusy(true); setError(''); setMessage('');
     try {
       await read(await sessionFetch('/api/learning-tracks?id=' + encodeURIComponent(track.id), { method: 'DELETE' }));
@@ -214,6 +244,7 @@ export default function LearningTracksPage() {
     finally { setBusy(false); }
   }
   async function loadNotes(cursor = null, append = false) {
+    readEpoch.current++;
     setBusy(true); setError('');
     try {
       const data = await read(await sessionFetch('/api/learning-tracks/note-links?mode=notes' +
@@ -230,6 +261,7 @@ export default function LearningTracksPage() {
   }
   async function linkNote(noteId) {
     if (!chooser || busy) return;
+    readEpoch.current++;
     setBusy(true); setError(''); setMessage('');
     try {
       const { link } = await read(await sessionFetch('/api/learning-tracks/note-links', {
@@ -247,6 +279,7 @@ export default function LearningTracksPage() {
   }
   async function unlinkNote(link) {
     if (!window.confirm('Remove this lesson link? The private GitHub Note will stay unchanged.')) return;
+    readEpoch.current++;
     setBusy(true); setError(''); setMessage('');
     try {
       await read(await sessionFetch('/api/learning-tracks/note-links?' +
@@ -262,6 +295,7 @@ export default function LearningTracksPage() {
   }
   async function refreshLinks(track) {
     if (busy) return;
+    readEpoch.current++;
     setBusy(true); setError(''); setMessage('');
     try {
       const data = await read(await sessionFetch('/api/learning-tracks/note-links?trackId=' +
@@ -275,6 +309,7 @@ export default function LearningTracksPage() {
   }
   async function verifyNote(link) {
     if (busy) return;
+    readEpoch.current++;
     setBusy(true); setError(''); setMessage('');
     const key = link.trackId + ':' + link.videoId;
     setLinkChecks((current) => ({ ...current, [key]: undefined }));
