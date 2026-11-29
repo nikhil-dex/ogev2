@@ -1,3 +1,4 @@
+const DEFAULT_OGE_ORIGIN = 'https://oge.noyau.in';
 const $ = (id) => document.getElementById(id);
 const baseUrl = $('baseUrl');
 const tokenInput = $('token');
@@ -8,17 +9,28 @@ const touched = new Set();
 let loadingSettings = true;
 let draftWrites = Promise.resolve();
 let activeConnection = null;
-function rememberField(key, field) {
+function rememberField(key, field, onChange) {
   field.addEventListener('input', () => {
     touched.add(key);
+    onChange?.();
     // Dispatch immediately: the popup may close as soon as focus moves.
     const write = chrome.storage.session.set({ [key]: field.value });
     draftWrites = Promise.allSettled([draftWrites, write]);
     write.catch(() => status('Could not retain this field. Keep the popup open until saving.', true));
   });
 }
-rememberField(draftKeys[0], baseUrl);
+rememberField(draftKeys[0], baseUrl, updateOriginLabel);
 rememberField(draftKeys[1], tokenInput);
+function updateOriginLabel() {
+  $('connectionOrigin').textContent = baseUrl.value.trim() || DEFAULT_OGE_ORIGIN;
+}
+$('useDefaultWebsite').addEventListener('click', () => {
+  baseUrl.value = DEFAULT_OGE_ORIGIN;
+  baseUrl.dispatchEvent(new Event('input'));
+  // Never reuse a token from a different installation.
+  tokenInput.value = '';
+  tokenInput.dispatchEvent(new Event('input'));
+});
 async function clearConnectionDraft() {
   await draftWrites;
   await chrome.storage.session.remove(draftKeys);
@@ -36,7 +48,7 @@ function status(message, error = false) {
   statusEl.classList.toggle('error', error);
 }
 function normalizeBase(value) {
-  if (!value.trim()) throw new Error('Enter your Oge website address from the Browser Extension page.');
+  if (!value.trim()) return DEFAULT_OGE_ORIGIN;
   let url;
   try { url = new URL(value.trim()); } catch { throw new Error('Enter a complete website address, including https://.'); }
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
@@ -57,8 +69,10 @@ async function loadSettings() {
     chrome.storage.session.get(draftKeys),
   ]);
   activeConnection = saved.baseUrl && saved.token ? { origin:saved.baseUrl, token:saved.token } : null;
-  if (!touched.has(draftKeys[0])) baseUrl.value = draft[draftKeys[0]] ?? saved.baseUrl ?? '';
+  if (!touched.has(draftKeys[0])) baseUrl.value = draft[draftKeys[0]] ?? saved.baseUrl ?? DEFAULT_OGE_ORIGIN;
   if (!touched.has(draftKeys[1])) tokenInput.value = draft[draftKeys[1]] ?? saved.token ?? '';
+  updateOriginLabel();
+  if (baseUrl.value !== DEFAULT_OGE_ORIGIN || draftKeys.some(key => Object.hasOwn(draft,key))) $('advancedConnection').open = true;
   if (saved.category) categoryInput.value = saved.category;
   if (!saved.baseUrl || !saved.token) showTool('connect');
   else if (touched.size || draftKeys.some(key => Object.hasOwn(draft,key))) showTool('connect');
@@ -68,13 +82,16 @@ async function loadSettings() {
 function getConnection(useDraft = false) {
   if (loadingSettings) throw new Error('Connection settings are loading.');
   if (!useDraft) {
-    if (!activeConnection) throw new Error('Save your connection first, under Connect.');
+    if (!activeConnection) throw new Error('Sign in to Oge first, under Account.');
     return { origin:normalizeBase(activeConnection.origin), token:activeConnection.token };
   }
   const origin = normalizeBase(baseUrl.value);
   const token = tokenInput.value.trim();
+  if (activeConnection && origin !== normalizeBase(activeConnection.origin) && token === activeConnection.token) {
+    throw new Error('Use a new token or sign in for this website.');
+  }
   if (!/^oge_[A-Za-z0-9_-]{40,60}$/.test(token)) {
-    throw new Error('Connect your OgeNotes extension token first, under Connect.');
+    throw new Error('Enter a valid manual token or sign in under Account.');
   }
   return { origin, token };
 }
@@ -209,6 +226,9 @@ $('signOutExtension').addEventListener('click', async () => {
     await clearConnectionDraft();
     activeConnection = null;
     tokenInput.value = '';
+    baseUrl.value = DEFAULT_OGE_ORIGIN;
+    updateOriginLabel();
+    $('advancedConnection').open = false;
     $('accountState').textContent = 'Not connected';
     status('Signed out of this extension. Your website session is unchanged.');
   } catch(error) { status(error.message,true); }
@@ -227,9 +247,12 @@ $('saveSettings').addEventListener('click', async () => {
     const { origin, token } = getConnection(true);
     if (!await ensureHostPermission(origin)) throw new Error('Allow this site in the extension permission prompt to connect.');
     await chrome.storage.local.set({ baseUrl: origin, token, category: categoryInput.value.trim().slice(0, 40) });
+    await chrome.storage.local.remove(['extensionAccount']);
     activeConnection = { origin, token };
     await clearConnectionDraft();
     baseUrl.value = origin;
+    updateOriginLabel();
+    $('accountState').textContent = 'Connected account';
     status('Connection saved in this browser.');
   } catch (error) { status(error.message || 'Could not save settings.', true); }
   } finally { actionButton.disabled = false; actionButton.setAttribute('aria-busy','false'); }
@@ -240,10 +263,13 @@ $('resetExtension').addEventListener('click', async () => {
   button.disabled = true;
   try {
     // Remove the extension's connection and preferences, not the user's server data.
-    await chrome.storage.local.remove(['baseUrl', 'token', 'category']);
+    await chrome.storage.local.remove(['baseUrl', 'token', 'category', 'extensionAccount']);
     await clearConnectionDraft();
     activeConnection = null;
-    baseUrl.value = '';
+    baseUrl.value = DEFAULT_OGE_ORIGIN;
+    updateOriginLabel();
+    $('advancedConnection').open = false;
+    $('accountState').textContent = 'Not connected';
     showTool('connect');
     tokenInput.value = '';
     categoryInput.value = 'Browser';
