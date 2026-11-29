@@ -53,7 +53,7 @@ export default function LearningTracksPage() {
     const epoch = ++readEpoch.current;
     setLoading(true); setError('');
     try {
-      const data = await read(await sessionFetch('/api/learning-tracks', { cache: 'no-store' }, {force}));
+      const data = await read(await sessionFetch('/api/learning-tracks', { cache: 'no-store' }, {force, stale: !force}));
       if (epoch !== readEpoch.current) return;
       setTracks(data.tracks);
       setNoteLinkingEnabled(data.noteLinkingEnabled === true);
@@ -80,7 +80,7 @@ export default function LearningTracksPage() {
     setSubjects(Array.isArray(list) ? list : []);
     setSubjectsLoaded(true);
   }, [loading, busy, chooser]);
-  useSessionReadRefresh(refreshTracks, '/api/learning-tracks');
+  useSessionReadRefresh(refreshTracks, '/api/learning-tracks', !loading && !busy && !chooser);
   async function create(event) {
     event.preventDefault();
     if (busy) return;
