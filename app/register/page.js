@@ -3,6 +3,7 @@ import { auth } from '../../auth.js';
 import { redirect } from 'next/navigation';
 import { signInWithGoogle, signInWithGitHub } from './actions.js';
 import PasswordSignIn from './password-sign-in.js';
+import { LegalLinks } from '../components/legal-layout';
 
 import { publicEntryMetadata } from '../../lib/site-metadata.js';
 
@@ -80,12 +81,12 @@ export default async function RegisterPage({ searchParams }) {
 
               <p className="oge-login-separator"><span>OR USE YOUR OGEnotes PASSWORD</span></p>
               <PasswordSignIn returnTo={resume} />
-              <p className="oge-register-footnote">By continuing, you agree to use OgeNotes in accordance with its privacy and service terms.</p>
+              <p className="oge-register-footnote">By continuing, you agree to the <Link href="/terms">Terms of Use</Link> and acknowledge the <Link href="/privacy">Privacy Policy</Link>.</p>
             </div>
             <div className="oge-retro-auth-bottom"><span>TAKE NOTES. MAKE MEMORIES.</span><span aria-hidden="true">✳</span><span>YOU BELONG HERE.</span></div>
           </section>
         </div>
-        <footer className="oge-retro-page-footer"><span>© 2026 OGENOTES</span><span>A QUIETER PLACE TO THINK.</span><span>BUILT FOR WHAT&apos;S NEXT ✳</span></footer>
+        <footer className="oge-retro-page-footer"><span>© 2026 OGENOTES</span><LegalLinks /><span>BUILT FOR WHAT&apos;S NEXT ✳</span></footer>
       </div>
     </main>
   );
