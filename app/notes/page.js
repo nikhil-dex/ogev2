@@ -331,7 +331,6 @@ export default function NotesPage({
         .map((result) => result.value);
       const loadedNotes = vaultMode
         ? mergeRecentVaultNotes(noteList, recentNotes) : noteList;
-      if (vaultMode && loadedNotes.length > noteList.length) expandedLibrary.current = true;
       const defaultSubject = subjectList[0]?.slug || '';
       setSubjects(subjectList);
       setNotes(loadedNotes);
@@ -397,16 +396,26 @@ export default function NotesPage({
     if (!isActive() || epoch !== listReadEpoch.current || expandedLibrary.current || listWrites.current) return;
     const list = vaultMode ? result.notes : result;
     if (!Array.isArray(list) || !Array.isArray(subjectList)) return;
-    // Recently opened/saved GitHub notes may live outside the first page.
-    // Preserve the current expanded window by skipping automatic replacement
-    // whenever the original load merged extra notes into the first page.
+    let refreshedNotes = list;
+    if (vaultMode) {
+      let recentIds = [];
+      try {
+        const key = recentVaultNotesKey(vaultOwnerId, vaultRepoId);
+        recentIds = readRecentVaultNoteIds(window.localStorage, key);
+      } catch { /* Recent-note hints are optional. */ }
+      const missing = recentIds.filter(id => !list.some(note => note.id === id));
+      const results = await Promise.allSettled(missing.map(async id =>
+        responseJson(await fetch(notesApi + '?id=' + encodeURIComponent(id), { cache: 'no-store' }))));
+      if (!isActive() || epoch !== listReadEpoch.current || expandedLibrary.current || listWrites.current) return;
+      refreshedNotes = mergeRecentVaultNotes(list, results.filter(item => item.status === 'fulfilled').map(item => item.value));
+    }
     setSubjects(subjectList);
-    setNotes(list);
+    setNotes(refreshedNotes);
     setNextNotesCursor(vaultMode ? result.nextCursor || null : null);
     setTotalVaultNotes(vaultMode ? result.total : null);
     setActiveSubject(current => subjectList.some(subject => subject.slug === current) ? current : subjectList[0]?.slug || '');
     setOfflineReadOnly(false);
-  }, [notesListPath, vaultMode, setActiveSubject]);
+  }, [notesApi, notesListPath, vaultMode, vaultOwnerId, vaultRepoId, setActiveSubject]);
   useSessionReadRefresh(refreshLibrary, notesListPath,
     !loading && !saving && !noteDialog && !readerNote && !subjectSaving &&
     !showSubjectForm && !loadingMoreNotes && !searchScanBusy && !linkScanBusy && !hydratingRecent);
