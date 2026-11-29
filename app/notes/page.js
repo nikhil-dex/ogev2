@@ -269,7 +269,7 @@ export default function NotesPage({
   const expandedLibrary = useRef(false);
   const listWrites = useRef(0);
   const notesListPath = vaultMode ? notesApi + '?paged=true&limit=20' : notesApi;
-  const load = useCallback(async (preferredSubject = '') => {
+  const load = useCallback(async (preferredSubject = '', initialVisit = false) => {
     listReadEpoch.current++;
     expandedLibrary.current = false;
     // A saved change or Refresh invalidates previous GitHub page cursors.
@@ -298,9 +298,11 @@ export default function NotesPage({
             .slice(0, 5);
         }
       }
+      const linkId = vaultMode ? new URLSearchParams(window.location.search).get('note') : null;
+      const useStale = initialVisit && !isVaultNoteId(linkId);
       const [subjectList, response, recentResults] = await Promise.all([
-        responseJson(await sessionFetch('/api/subjects', { cache: 'no-store' })),
-        responseJson(await sessionFetch(vaultMode ? notesApi + '?paged=true&limit=20' : notesApi, { cache: 'no-store' })),
+        responseJson(await sessionFetch('/api/subjects', { cache: 'no-store' }, { stale: useStale })),
+        responseJson(await sessionFetch(vaultMode ? notesApi + '?paged=true&limit=20' : notesApi, { cache: 'no-store' }, { stale: useStale })),
         Promise.allSettled(recentIds.map(async (id) =>
           responseJson(await fetch(notesApi + '?id=' + encodeURIComponent(id),
             { cache: 'no-store' })))),
@@ -325,8 +327,6 @@ export default function NotesPage({
       }
       setNextNotesCursor(vaultMode ? response.nextCursor || null : null);
       setTotalVaultNotes(vaultMode ? response.total : null);
-      const linkId = vaultMode
-        ? new URLSearchParams(window.location.search).get('note') : null;
       const direct = findLinkedVaultNote(linkId, loadedNotes);
       setActiveSubject((current) => preferredSubject || direct?.subjectSlug || (subjectList.some(subject => subject.slug === current) ? current : defaultSubject));
       if (direct && openedDeepLinkRef.current !== direct.id) {
@@ -485,7 +485,7 @@ export default function NotesPage({
 
   useEffect(() => {
     let active = true;
-    Promise.resolve().then(() => { if (active) void load(); });
+    Promise.resolve().then(() => { if (active) void load('', true); });
     return () => { active = false; };
   }, [load]);
 
