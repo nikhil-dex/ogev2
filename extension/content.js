@@ -3,7 +3,7 @@
   const LEARNING_TRACKS_EXTENSION_PREVIEW = true;
   if (window.top !== window || document.getElementById('oge-floating-toolbelt-host')) return;
   // A content-free signal tells the website to verify its own session and refresh.
-  chrome.runtime.onMessage.addListener((message, sender) => {
+  chrome.runtime.onMessage?.addListener((message, sender) => {
     if (sender.id !== chrome.runtime.id || message?.type !== 'OGE_WORKSPACE_CHANGED') return;
     window.dispatchEvent(new CustomEvent('oge-extension-workspace-changed', {
       detail: JSON.stringify(message.groups || []),
