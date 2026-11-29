@@ -7,7 +7,7 @@ export default function LegalLayout({ title, intro, children }) {
   return (
     <main className="shell oge-shell oge-legal-page">
       <header className="oge-legal-header">
-        <Link className="oge-brand" href="/"><span className="oge-brand-mark" aria-hidden="true">O</span><span>Oge</span></Link>
+        <Link className="oge-brand" href="/"><span className="oge-brand-mark oge-artwork-mark" aria-hidden="true" /><span>Oge</span></Link>
         <div className="oge-legal-header-actions"><Link href="/register">Open Oge ↗</Link><ThemeToggle /></div>
       </header>
       <article className="oge-legal-document">
