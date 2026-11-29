@@ -4,10 +4,9 @@ import '../public/style.css';
 import '../public/extra.css';
 import '../public/news.css';
 
-export const metadata = {
-  title: { default: 'OgeNotes', template: '%s | OgeNotes' },
-  description: 'Your personal knowledge and study dashboard.',
-};
+import { siteMetadata } from '../lib/site-metadata.js';
+
+export const metadata = siteMetadata();
 
 export default async function RootLayout({ children }) {
   // Dynamic rendering allows each response to use its own nonce.

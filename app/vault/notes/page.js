@@ -5,7 +5,7 @@ import { ownerMutationFilter } from '../../../lib/active-owner-mutation.js';
 import NotesPage from '../../notes/page.js';
 import { vaultNotesAvailable } from '../../../lib/oge-vault-workspace-routing.js';
 
-export const metadata = { title: 'Oge · Notes' };
+export const metadata = { title: 'Notes', description: 'Organize notes stored in your connected GitHub repository.' };
 export const dynamic = 'force-dynamic';
 
 /**

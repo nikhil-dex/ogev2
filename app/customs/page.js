@@ -8,7 +8,7 @@ import { getVaultNoteClient } from '../../lib/oge-vault-notes.js';
 import { getIndexedCustoms } from '../../lib/customs-index.js';
 import SiteNavbar from '../components/site-navbar';
 
-export const metadata = { title: 'Custom Pages | Oge' };
+export const metadata = { title: 'Custom Pages', description: 'Open your personal documents and custom pages.' };
 export const dynamic = 'force-dynamic';
 
 export default async function CustomsPage({ searchParams }) {

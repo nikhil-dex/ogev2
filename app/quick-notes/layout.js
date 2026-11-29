@@ -4,6 +4,7 @@ import { getDatabase } from '../../lib/mongodb.js';
 import { ownerMutationFilter } from '../../lib/active-owner-mutation.js';
 import { standaloneNotesDestination } from '../../lib/oge-vault-workspace-routing.js';
 
+export const metadata = { title: "Quick Notes", description: "Capture and revisit short thoughts and notes." };
 export const dynamic = 'force-dynamic';
 
 /**

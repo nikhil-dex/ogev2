@@ -6,6 +6,7 @@ import {
   inspectLegacyCutoverForOwner, legacyNotesWorkspaceDestination,
 } from '../../lib/oge-vault-cutover-guard.js';
 
+export const metadata = { title: "Notes", description: "Organize and review your personal notes by subject." };
 export const dynamic = 'force-dynamic';
 
 /**

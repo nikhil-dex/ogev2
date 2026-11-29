@@ -4,7 +4,9 @@ import { redirect } from 'next/navigation';
 import { signInWithGoogle, signInWithGitHub } from './actions.js';
 import PasswordSignIn from './password-sign-in.js';
 
-export const metadata = { title: 'Sign in' };
+import { publicEntryMetadata } from '../../lib/site-metadata.js';
+
+export const metadata = publicEntryMetadata();
 export const dynamic = 'force-dynamic';
 
 export default async function RegisterPage({ searchParams }) {
