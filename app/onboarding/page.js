@@ -19,7 +19,7 @@ export default async function OnboardingPage() {
   if (user?.onboardingComplete) redirect('/');
   return (
     <main className="shell oge-onboarding-page oge-onboarding-shell">
-      <Link className="oge-brand" href="/"><span className="oge-brand-mark">O</span><span>OgeNotes</span></Link>
+      <Link className="oge-brand" href="/"><span className="oge-brand-mark oge-artwork-mark" aria-hidden="true" /><span>OgeNotes</span></Link>
       <OnboardingWizard
         initialInterests={Array.isArray(user?.newsInterests) ? user.newsInterests : []}
         initialStorage={user?.notesStorage || ''} />
