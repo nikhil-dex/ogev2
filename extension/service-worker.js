@@ -25,6 +25,28 @@ async function getConnection() {
   }
   return { origin, token: stored.token };
 }
+// Successful extension writes notify only tabs on the configured Oge origin.
+// The message contains a refresh hint, never tokens, note contents or user data.
+async function notifyWorkspaceChanged(origin, path, options) {
+  const method = (options.method || 'GET').toUpperCase();
+  if (method === 'GET' || method === 'HEAD') return;
+  const resource = path.split('?')[0];
+  const groups = {
+    '/api/extension/quick-note': ['capture'],
+    '/api/extension/vault-quick-note': ['capture'],
+    '/api/extension/notes': ['notes'],
+    '/api/extension/vault-note': ['notes'],
+    '/api/extension/learning-note': ['notes', 'tracks'],
+    '/api/extension/learning-track': ['tracks'],
+    '/api/extension/save-link': ['links'],
+  }[resource];
+  if (!groups || (resource === '/api/extension/learning-note' && JSON.parse(options.body || '{}').mode === 'lookup')) return;
+  try {
+    const tabs = await chrome.tabs.query({ url: origin + '/*' });
+    await Promise.allSettled(tabs.filter(tab => tab.id != null).map(tab =>
+      chrome.tabs.sendMessage(tab.id, { type: 'OGE_WORKSPACE_CHANGED', groups })));
+  } catch { /* Notification is optional; a completed save must stay successful. */ }
+}
 async function apiRequest(path, options = {}) {
   const { origin, token } = await getConnection();
   const response = await fetch(origin + path, {
@@ -35,6 +57,7 @@ async function apiRequest(path, options = {}) {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || 'OgeNotes could not complete this request.');
+  await notifyWorkspaceChanged(origin, path, options).catch(() => {});
   return data;
 }
 function validWebsiteUrl(value) {
