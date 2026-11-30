@@ -3,7 +3,7 @@ import ThemeToggle from './theme-toggle';
 import SiteFooter from './site-footer';
 
 
-export default function LegalLayout({ title, intro, children }) {
+export default function LegalLayout({ title, intro, children, kicker = 'OGE · TRUST & TRANSPARENCY', updatedAt = '29 November 2026' }) {
   return (
     <main className="shell oge-shell oge-legal-page">
       <header className="oge-legal-header">
@@ -11,9 +11,9 @@ export default function LegalLayout({ title, intro, children }) {
         <div className="oge-legal-header-actions"><Link href="/register">Open Oge ↗</Link><ThemeToggle /></div>
       </header>
       <article className="oge-legal-document">
-        <div className="oge-section-kicker">OGE · TRUST &amp; TRANSPARENCY</div>
+        <div className="oge-section-kicker">{kicker}</div>
         <h1>{title}</h1>
-        <p className="oge-legal-date">Updated 29 November 2026</p>
+        {updatedAt && <p className="oge-legal-date">Updated {updatedAt}</p>}
         <p className="oge-legal-intro">{intro}</p>
         {children}
       </article>

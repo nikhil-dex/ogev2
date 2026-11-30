@@ -1211,6 +1211,91 @@ test('ChatGPT plugin OAuth to MongoDB Notes CRUD enforces owner, revision, scope
   });
 });
 
+async function mongoPluginFixture(db) {
+  const ownerId = 'plugin-mongo-' + randomUUID(), subject = randomUUID();
+  await db.collection('users').insertOne({ googleSub: ownerId, sessionVersion: epochA, notesStorage: 'mongodb' });
+  await db.collection('subjects').insertOne({ ownerId, slug: subject, name: 'Disposable Mongo subject' });
+  const token = await connectPlugin(db, ownerId, epochA);
+  const call = pluginCaller(db, token);
+  const created = await call('create_note', {
+    subjectSlug: subject, heading: 'Original heading', answer: 'Original body', tags: ['original'],
+  });
+  assert.equal(created.error, undefined);
+  assert.ok(created.result?.id);
+  return { ownerId, subject, call, note: created.result };
+}
+
+test('ChatGPT plugin MongoDB stale update preserves the current note and revision history', realDatabase, async () => {
+  await isolatedDatabase(async (db) => {
+    const ctx = await mongoPluginFixture(db);
+    const saved = await ctx.call('update_note', {
+      id: ctx.note.id, version: ctx.note.version,
+      heading: 'Current heading', answer: 'Current body', tags: ['current'],
+    });
+    assert.equal(saved.error, undefined);
+    assert.notEqual(saved.result.version, ctx.note.version);
+    const before = await db.collection('notes').findOne({ ownerId: ctx.ownerId });
+    const stale = await ctx.call('update_note', {
+      id: ctx.note.id, version: ctx.note.version,
+      heading: 'Stale heading', answer: 'Stale body', tags: ['stale'],
+    });
+    assert.match(stale.error, /Note changed/);
+    assert.equal(stale.result, undefined);
+    assert.deepEqual(await db.collection('notes').findOne({ ownerId: ctx.ownerId }), before);
+    assert.deepEqual((await ctx.call('get_note', { id: ctx.note.id })).result, saved.result);
+  });
+});
+
+test('ChatGPT plugin MongoDB concurrent updates accept exactly one complete revision', { ...realDatabase, timeout: 20000 }, async () => {
+  await isolatedDatabase(async (db) => {
+    const ctx = await mongoPluginFixture(db);
+    const edits = [
+      { heading: 'Writer A heading', answer: 'Writer A body', tags: ['writer-a'] },
+      { heading: 'Writer B heading', answer: 'Writer B body', tags: ['writer-b'] },
+    ];
+    // Both requests carry the same committed revision. Exercise the real
+    // driver transaction/conflict behavior without a fake database or writer.
+    const results = await Promise.all(edits.map((edit) => ctx.call('update_note', {
+      id: ctx.note.id, version: ctx.note.version, ...edit,
+    })));
+    const winners = results.map((response, index) => ({ response, index }))
+      .filter(({ response }) => response.result !== undefined);
+    assert.equal(winners.length, 1);
+    const winner = winners[0];
+    assert.equal(winner.response.error, undefined);
+    assert.match(results[1 - winner.index].error, /Note changed/);
+    const stored = await db.collection('notes').findOne({ ownerId: ctx.ownerId });
+    assert.deepEqual({ heading: stored.heading, answer: stored.answer, tags: stored.tags }, edits[winner.index]);
+    assert.equal(stored.revisions.length, 1);
+    assert.equal(stored.revisions[0].heading, ctx.note.heading);
+    assert.equal(stored.revisions[0].answer, ctx.note.answer);
+    assert.equal(stored.updatedAt.toISOString(), winner.response.result.version);
+    assert.notEqual(winner.response.result.version, ctx.note.version);
+    assert.equal(await db.collection('notes').countDocuments({ ownerId: ctx.ownerId }), 1);
+    assert.deepEqual((await ctx.call('get_note', { id: ctx.note.id })).result, winner.response.result);
+  });
+});
+
+test('ChatGPT plugin MongoDB cross-owner update and delete preserve the foreign note', realDatabase, async () => {
+  await isolatedDatabase(async (db) => {
+    const actor = await mongoPluginFixture(db), other = await mongoPluginFixture(db);
+    const actorBefore = await db.collection('notes').findOne({ ownerId: actor.ownerId });
+    const otherBefore = await db.collection('notes').findOne({ ownerId: other.ownerId });
+    for (const [name, args] of [
+      ['update_note', { id: other.note.id, version: other.note.version, heading: 'Unauthorized', answer: 'Must not replace', tags: ['forbidden'] }],
+      ['delete_note', { id: other.note.id, version: other.note.version, confirmed: true }],
+    ]) {
+      const result = await actor.call(name, args);
+      assert.match(result.error, /not found/i);
+      assert.equal(result.result, undefined);
+      assert.deepEqual(await db.collection('notes').findOne({ ownerId: other.ownerId }), otherBefore);
+      assert.deepEqual(await db.collection('notes').findOne({ ownerId: actor.ownerId }), actorBefore);
+      assert.equal(await db.collection('notes').countDocuments({}), 2);
+    }
+    assert.deepEqual((await other.call('get_note', { id: other.note.id })).result, other.note);
+  });
+});
+
 test('ChatGPT plugin Vault CRUD commits through Git API, preserves pins and never stores content in MongoDB', realDatabase, async () => {
   await isolatedDatabase(async (db) => {
     const subject = randomUUID();

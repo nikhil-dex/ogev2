@@ -80,6 +80,73 @@ test('expired codes and changed account sessions cannot issue or authenticate gr
   assert.equal(await authenticatePluginToken(db, 'Bearer ' + token.access_token, config, now), null);
 });
 
+test('bearer scheme casing and spacing preserve the exact token credential', async () => {
+  const { db, user } = database();
+  const code = await issuePluginCode(db, user.googleSub, sessionVersion, parseAuthorization(authorization(), config), now);
+  const { access_token: token } = await exchangePluginCode(db, exchange(code), config, now);
+  for (const prefix of ['Bearer ', 'bearer ', 'bEaReR ', 'BEARER   ']) {
+    assert.equal((await authenticatePluginToken(db, prefix + token, config, now)).ownerId, user.googleSub);
+  }
+  const changedToken = token.slice(0, -1) + (token.at(-1) === 'a' ? 'b' : 'a');
+  for (const authorization of [
+    token, 'Basic ' + token, 'Bearer\t' + token,
+    'Bearer ' + token.replace('ogep_', 'OGEP_'), 'Bearer ' + changedToken,
+    'Bearer ' + token + ', Bearer ' + token, 'Bearer ' + token + ' extra',
+  ]) assert.equal(await authenticatePluginToken(db, authorization, config, now), null);
+});
+
+test('exchange rejects a changed client, callback, resource or proof without consuming the code', async () => {
+  const { db, user } = database();
+  const code = await issuePluginCode(db, user.googleSub, sessionVersion, parseAuthorization(authorization(), config), now);
+  const pending = structuredClone(user.ogePluginCode);
+  for (const [key, value] of [
+    ['client_id', 'other-client'],
+    ['redirect_uri', config.redirectUri + '/'],
+    ['resource', config.resource + '/'],
+    ['resource', 'https://other.example/mcp'],
+    ['code_verifier', 'b'.repeat(43)],
+  ]) {
+    const params = exchange(code); params.set(key, value);
+    assert.equal(await exchangePluginCode(db, params, config, now), null);
+    assert.deepEqual(user.ogePluginCode, pending);
+    assert.equal(user.ogePluginGrant, undefined);
+  }
+  for (const key of ['grant_type', 'client_id', 'redirect_uri', 'resource', 'code', 'code_verifier']) {
+    const missing = exchange(code); missing.delete(key);
+    const duplicate = exchange(code); duplicate.append(key, duplicate.get(key));
+    assert.equal(await exchangePluginCode(db, missing, config, now), null);
+    assert.equal(await exchangePluginCode(db, duplicate, config, now), null);
+  }
+  assert.ok((await exchangePluginCode(db, exchange(code), config, now))?.access_token);
+});
+
+test('parallel code exchange produces only one usable grant', async () => {
+  const { db, user } = database();
+  const code = await issuePluginCode(db, user.googleSub, sessionVersion, parseAuthorization(authorization(), config), now);
+  const exchanges = await Promise.all([
+    exchangePluginCode(db, exchange(code), config, now),
+    exchangePluginCode(db, exchange(code), config, now),
+  ]);
+  const grants = exchanges.filter(Boolean);
+  assert.equal(grants.length, 1);
+  assert.equal(user.ogePluginCode, undefined);
+  assert.equal((await authenticatePluginToken(db, 'Bearer ' + grants[0].access_token, config, now)).ownerId, user.googleSub);
+});
+
+test('read-only consent cannot be escalated at exchange and expires at its exact boundary', async () => {
+  const { db, user } = database();
+  const params = authorization(); params.set('scope', 'notes:read');
+  const code = await issuePluginCode(db, user.googleSub, sessionVersion, parseAuthorization(params, config), now);
+  const tokenRequest = exchange(code); tokenRequest.set('scope', 'notes:read notes:write');
+  const token = await exchangePluginCode(db, tokenRequest, config, now);
+  assert.equal(token.scope, 'notes:read');
+  const header = 'Bearer ' + token.access_token;
+  assert.deepEqual((await authenticatePluginToken(db, header, config, now)).scopes, ['notes:read']);
+  assert.equal(await authenticatePluginToken(db, header, { ...config, clientId: 'other-client' }, now), null);
+  assert.ok(await authenticatePluginToken(db, header, config, now + 86400000 - 1));
+  assert.equal(await authenticatePluginToken(db, header, config, now + 86400000), null);
+});
+
 test('login resume allows only internal authorization routes', () => {
   assert.equal(loginReturn('/chatgpt/authorize?state=test'), '/chatgpt/authorize?state=test');
   assert.equal(loginReturn('/extension/authorize?state=test'), '/extension/authorize?state=test');

@@ -29,7 +29,7 @@ test('retro sign-in preserves accessible providers and password form on desktop 
 });
 
 test('private pages redirect anonymous browsers back to registration', async ({ page }) => {
-  for (const path of ['/', '/notes', '/settings', '/profile', '/saved-links', '/airnotes']) {
+  for (const path of ['/', '/notes', '/settings', '/profile', '/saved-links', '/airnotes', '/chatgpt']) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/register$/);
     await expect(page.getByRole('button', { name: /continue with google/i })).toBeVisible();
@@ -190,6 +190,21 @@ test('public legal pages are accessible before sign-in and fit desktop/mobile', 
     }));
     expect(sizes.document).toBeLessThanOrEqual(sizes.viewport + 1);
   }
+});
+
+test('ogenotes listing website identifies the plugin and publisher without sign-in', async ({ page }) => {
+  const response = await page.goto('/ogenotes');
+  expect(response?.status()).toBe(200);
+  expect(new URL(page.url()).pathname).toBe('/ogenotes');
+  await expect(page.getByRole('heading', { name: 'ogenotes', level: 1, exact: true })).toBeVisible();
+  await expect(page.locator('.oge-section-kicker')).toHaveText('DEVELOPED BY NIKHIL');
+  await expect(page.getByText('The plugin is currently in private testing. Its public directory release is being prepared.')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Legal and support' })).toBeVisible();
+  const sizes = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    document: document.documentElement.scrollWidth,
+  }));
+  expect(sizes.document).toBeLessThanOrEqual(sizes.viewport + 1);
 });
 
 
