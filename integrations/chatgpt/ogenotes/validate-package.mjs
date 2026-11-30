@@ -179,6 +179,10 @@ check(Array.isArray(review.prompts) && review.prompts.length <= 20 &&
 if (!own(review, 'demo_recording_url')) pending.push('Missing verified demo recording URL');
 else httpsUrl(review.demo_recording_url, 'review.demo_recording_url');
 if (!own(review, 'commerce')) pending.push('Commerce behavior has not been confirmed; declaration is intentionally absent');
+else {
+  check(typeof review.commerce === 'boolean', 'review.commerce must be a JSON boolean');
+  if (typeof review.commerce === 'boolean') checked.push('Commerce declaration: ' + review.commerce);
+}
 if (own(review, 'commerce_description')) check(textValue(review.commerce_description, 4000), 'Commerce description must be nonblank text when supplied');
 check(textValue(openai?.publication?.release_notes, 4000), 'Release notes are required for this preparation source');
 if (!own(openai?.publication, 'countries')) pending.push('Country targeting has not been selected; countries is intentionally absent');
@@ -186,7 +190,10 @@ else {
   const countries = openai.publication.countries;
   check(Array.isArray(countries) && countries.every((country) => typeof country === 'string' && /^[A-Z]{2}$/.test(country)),
     'Country targeting must be an array of uppercase country codes; [] requires an explicit unrestricted-targeting decision');
-  if (Array.isArray(countries)) check(new Set(countries).size === countries.length, 'Country codes must be unique');
+  if (Array.isArray(countries)) {
+    check(new Set(countries).size === countries.length, 'Country codes must be unique');
+    checked.push(countries.length ? 'Country targeting: ' + countries.join(', ') : 'Country targeting: unrestricted (all platform-supported countries)');
+  }
 }
 
 equal(mcp.$schema, 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json', 'Portable MCP schema declaration is missing or incorrect');

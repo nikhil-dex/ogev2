@@ -29,27 +29,35 @@ The upload contains one real remote Streamable HTTP MCP server, with the existin
 
 - Display text, category Productivity, three starter prompts, five review prompts, release notes, and exactly five positive plus three negative review cases.
 - Real square PNG reused unchanged from the Oge brand asset: 1254 × 1254, 1,472,334 bytes. The black mark on its own opaque light background remains legible on light and dark host surfaces. The same asset supplies the listing logo and composer icon.
-- Three public listing URLs verified by an unauthenticated fetch and content inspection on 2026-11-30: support, privacy, and terms. The support page exposes a private contact channel and issue reporting; privacy explicitly covers the ChatGPT integration.
+- All four public listing URLs verified by an unauthenticated fetch and content inspection on 2026-11-30 after PR #39 deployed: the ogenotes website, support, privacy, and terms. The website identifies ogenotes and Nikhil; support exposes a private contact channel and issue reporting; privacy explicitly covers the ChatGPT integration.
 - Existing private acceptance evidence is summarized in the repository's OGE_CHATGPT_PLUGIN.md. It is separate from execution of the formal submission cases.
 
 Optional dark-mode assets and brand colors are omitted. They are not required and do not block preparation.
 
-## Deliberately incomplete metadata and verification
+## Creator-confirmed availability and pricing
+
+On 2026-11-30, the creator explicitly selected free access and all supported countries.
+
+- `review.commerce` is the JSON boolean `false`; `commerce_description` states that ogenotes is free, with no sales, payments, paid access or subscriptions.
+- `publication.countries` is explicitly `[]`. Under the submission format, this removes plugin-specific country restrictions and targets all platform-supported countries when published. Omitting the field would preserve existing targeting instead.
+- These declarations describe the intended public release. The ChatGPT plugin remains private until review and publication are completed. They do not change ChatGPT's own availability or account requirements.
+
+## Verification status and remaining materials
 
 The following facts must be completed rather than guessed:
 
 | Item | Current state |
 | --- | --- |
 | Selected verified developer identity | Pending; intended display Nikhil differs from the private account-derived byline |
-| websiteURL | Draft value https://oge.noyau.in/ogenotes; landing source is prepared, but deployment and public content verification are pending |
+| websiteURL | https://oge.noyau.in/ogenotes verified without authentication after PR #39 deployed |
 | Demo recording URL | Omitted; no recorded and hosted walkthrough has been verified |
 | Dedicated reviewer access | Pending; keep account credentials and sign-in details in secure portal fields only |
 | Five positive and three negative review-case runs | Not run as this formal suite; see the review-case document |
-| Country targeting | Not specified by the creator; publication.countries is absent |
-| Commerce declaration | Not confirmed by the creator; review.commerce and commerce_description are absent |
+| Country targeting | Confirmed: all supported countries; publication.countries is [] |
+| Commerce declaration | Confirmed: free use; review.commerce is false with an explanatory description |
 | Final portal connection, scans, attestations, and saved metadata | Not performed |
 
-Do not infer country availability, payment behavior, verified identity, or successful review from the implemented code or the absence of fields. Do not put placeholder URLs, real user notes, account credentials, or test results inside unsupported manifest fields.
+The country and commerce choices come from the creator's explicit instruction. Verified identity and successful review remain unconfirmed. Do not put placeholder URLs, real user notes, account credentials, or test results inside unsupported manifest fields.
 
 ## Offline validation
 
@@ -67,7 +75,7 @@ A successful offline check is not a statement that this package is ready to subm
 
 ## Handoff sequence
 
-1. Complete and verify the landing page, publisher identity, country and commerce decisions.
+1. Resolve the selected verified publisher identity. Preserve the confirmed free-access and all-supported-countries declarations, and recheck the listing URLs in the final package.
 2. Prepare the dedicated reviewer account and synthetic fixtures; run and record the formal cases.
 3. Record real interactions, inspect playback, host the video, and verify anonymous/reviewer access. Add only the verified URL to review.demo_recording_url.
 4. Recheck the final metadata and artifact inventory, then create one archive from the intended inventory when authorized.

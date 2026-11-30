@@ -14,6 +14,20 @@ That prior evidence supports rehearsal but does not mark the formal cases below 
 
 Use a separate Oge test account containing synthetic data only. Its storage mode must already be configured and available, and its login must work for reviewers without access to the creator's personal mailbox, phone, or social account. Record the selected storage mode and relevant permissions in the secure reviewer instructions. Never supply the owner's production account.
 
+### Provision an independent password login
+
+The current source supports this setup; a dedicated account has not yet been provisioned or verified:
+
+1. The creator uses a separate verified Google or GitHub identity at https://oge.noyau.in/register. Initial account creation requires a provider sign-in; email/password login alone does not register a new account.
+2. Complete https://oge.noyau.in/onboarding and select **Oge Cloud (MongoDB)** at the final storage step for the simplest isolated review fixture. This avoids granting reviewers access to a GitHub repository.
+3. At https://oge.noyau.in/profile, open **Password & sign-in** and set a separate Oge password. This requires provider authentication within the last 10 minutes, matching confirmation, and a password of 12–128 characters (at most 512 UTF-8 bytes). Use the profile's provider-verification action if needed.
+4. Password setup invalidates existing sessions and plugin grants. Sign in again at https://oge.noyau.in/register with the dedicated account's **verified email address and Oge password**, and verify this works without a provider challenge. The optional profile username is not the login identifier.
+5. Prepare the subject and reference note below in https://oge.noyau.in/notes. Establish the review plugin connection only after password setup; begin OAuth from ChatGPT and check the dedicated review email on the Oge consent screen.
+
+The creator must retain control of the provider identity for password recovery. Reviewers receive only the dedicated Oge login through secure reviewer-access fields. Never include provider credentials, the Oge password, or actual account identifiers in these documents or the package. These steps are based on the current registration, onboarding, profile, password-authentication and OAuth source; source inspection does not establish successful reviewer sign-in.
+
+### Synthetic fixture
+
 Create the subject **Plugin Review** using Oge's own subject controls. The plugin has no subject-creation tool. Within it, seed exactly one reference note:
 
 - Heading: **Review reference**
