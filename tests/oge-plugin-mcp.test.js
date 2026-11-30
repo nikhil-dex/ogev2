@@ -43,6 +43,58 @@ test('invalid origins, unsupported versions, and oversized requests fail safely'
   assert.equal((await call(request('tools/list', {}, { 'Content-Length': '200000' }))).status, 413);
   assert.equal((await call(new Request(config.resource))).status, 405);
 });
+test('Origin validation rejects empty, opaque and lookalike origins before authorization', async () => {
+  let authentications = 0, executions = 0;
+  const options = {
+    authenticate: async () => { authentications++; return { scopes: ['notes:read'] }; },
+    execute: async () => { executions++; return { subjects: [] }; },
+  };
+  for (const Origin of ['', 'null', 'https://chatgpt.com.evil.example', 'https://chatgpt.com/', 'http://chatgpt.com']) {
+    const response = await call(request('tools/call', { name: 'list_subjects' }, { Origin, Authorization: 'Bearer test' }), options);
+    assert.equal(response.status, 403);
+  }
+  assert.equal(authentications, 0);
+  assert.equal(executions, 0);
+  for (const extra of [{}, { Origin: config.origin }, { Origin: 'https://chatgpt.com' }]) {
+    assert.equal((await call(request('tools/call', { name: 'list_subjects' }, { ...extra, Authorization: 'Bearer test' }), options)).status, 200);
+  }
+  assert.equal(authentications, 3);
+  assert.equal(executions, 3);
+});
+test('read-only grants reject every Notes mutation before executing it', async () => {
+  let executions = 0;
+  for (const [name, args] of [
+    ['create_note', { subjectSlug: 'subject', heading: 'New', answer: 'Body' }],
+    ['update_note', { id: 'note', version: 'current', heading: 'New', answer: 'Body' }],
+    ['delete_note', { id: 'note', version: 'current', confirmed: true }],
+  ]) {
+    const response = await call(request('tools/call', { name, arguments: args }, { Authorization: 'Bearer read-only' }), {
+      authenticate: async () => ({ scopes: ['notes:read'] }),
+      execute: async () => { executions++; return {}; },
+    });
+    const body = await response.json();
+    assert.equal(body.result.isError, true);
+    assert.match(body.result._meta['mcp/www_authenticate'][0], /error="insufficient_scope"/);
+    assert.match(body.result._meta['mcp/www_authenticate'][0], /scope="notes:write"/);
+    assert.equal(body.result.structuredContent, undefined);
+  }
+  assert.equal(executions, 0);
+});
+test('URL credentials do not substitute for the required Authorization header', async () => {
+  let authentications = 0, executions = 0;
+  const original = request('tools/call', { name: 'list_subjects' });
+  const response = await call(new Request(config.resource + '?access_token=private-token', original), {
+    authenticate: async () => { authentications++; return { scopes: ['notes:read'] }; },
+    execute: async () => { executions++; return { subjects: [] }; },
+  });
+  const body = await response.json();
+  assert.equal(body.result.isError, true);
+  assert.match(body.result._meta['mcp/www_authenticate'][0], /invalid_token/);
+  assert.equal(body.result.structuredContent, undefined);
+  assert.equal(authentications, 0);
+  assert.equal(executions, 0);
+  assert.doesNotMatch(JSON.stringify(body), /private-token/);
+});
 test('provider errors never disclose internals', async () => {
   const result = await (await call(request('tools/call', { name: 'get_note', arguments: { id: 'note' } }, { Authorization: 'Bearer test' }), { authenticate: async () => ({ scopes: ['notes:read'] }), execute: async () => { throw Error('private-provider-error'); } })).json();
   assert.equal(result.result.isError, true);

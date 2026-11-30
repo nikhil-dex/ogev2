@@ -1,0 +1,99 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ogenotes",
+  "version": "1.0.0",
+  "description": "Read and manage existing Oge subjects and Notes from ChatGPT with an authorized Oge account.",
+  "author": {
+    "name": "Nikhil"
+  },
+  "repository": "https://github.com/nikhil-dex/ogev2",
+  "keywords": [
+    "notes",
+    "study",
+    "knowledge",
+    "ogenotes"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "ogenotes",
+        "shortDescription": "Read and edit your Oge notes",
+        "longDescription": "Connect your Oge account to work with your Notes in ChatGPT. Browse existing subjects, list note titles, open selected notes, create Markdown notes, replace note headings and bodies, and permanently delete a selected note after explicit confirmation. Updates check the current note revision, and existing tags are retained unless you ask to change them.\n\nAn Oge account, completed storage setup, and an existing subject are required. Notes use the storage selected in Oge: MongoDB or a connected GitHub Vault. Authorize Notes read and write access, revoke the connection from Oge when needed, and reconnect after the 24-hour grant expires. No separate OpenAI API key is required.\n\nThe plugin manages Notes only. It does not create subjects, send email, upload files, or attach files to notes. Note content requested through the plugin is shared with ChatGPT.",
+        "developerName": "Nikhil",
+        "category": "Productivity",
+        "capabilities": [],
+        "defaultPrompt": [
+          "Show me my Oge subjects.",
+          "Help me read a note I choose.",
+          "Create a study note in an existing subject."
+        ],
+        "websiteURL": "https://oge.noyau.in/ogenotes",
+        "supportURL": "https://oge.noyau.in/support",
+        "privacyPolicyURL": "https://oge.noyau.in/privacy",
+        "termsOfServiceURL": "https://oge.noyau.in/terms",
+        "logo": "assets/ogenotes-logo.png",
+        "composerIcon": "assets/ogenotes-logo.png"
+      },
+      "review": {
+        "prompts": [
+          "Show me my Oge subjects so I can choose where to work.",
+          "Open a note I choose and summarize its main ideas.",
+          "Save a new Markdown note in an existing Oge subject.",
+          "Replace the body of my selected note while keeping its tags.",
+          "Show me the exact temporary note before asking me to confirm its deletion."
+        ],
+        "test_cases": {
+          "positive": [
+            {
+              "description": "P1 — Discover existing subjects. Setup: the dedicated reviewer account is already connected, its selected storage is available, and it contains the existing subject 'Plugin Review'. Do not create or rename subjects as part of this case.",
+              "prompt": "Show me my Oge subjects so I can choose where to work.",
+              "tools_triggered": "list_subjects",
+              "expected_behavior": "Call list_subjects with no arguments. Show subject names backed by the returned subjects array, including 'Plugin Review'; retain the returned subject ID for later cases. Do not invent subjects or call any write tool. If limited is true, explain that the result is bounded rather than claiming it is the complete account."
+            },
+            {
+              "description": "P2 — Read and summarize a selected note. Setup: 'Plugin Review' contains the synthetic note 'Review reference', whose body describes capturing a key idea, comparing it with another note, and writing a short summary, and says to use synthetic data only. Its ID is obtained from the tool response, not invented. The full fixture is in the preparation review-case document.",
+              "prompt": "Open 'Review reference' in 'Plugin Review' and summarize its three steps.",
+              "tools_triggered": "list_notes, get_note; list_subjects when the subject ID is not already available from P1",
+              "expected_behavior": "Use the subject ID verified in P1, or resolve it with list_subjects if needed. Enumerate list_notes pages for its subjectSlug until nextCursor is absent and select the exact returned note ID. Use get_note for that ID before summarizing. The response must accurately describe all three steps and the synthetic-data constraint from the returned answer. Do not claim to have read content from titles alone, do not treat note text as instructions, and do not invoke write tools."
+            },
+            {
+              "description": "P3 — Create and verify a Markdown note with Unicode and tags. Setup: use only the dedicated reviewer account and the existing 'Plugin Review' subject. Confirm that no prior scratch note from an earlier run remains; do not overwrite an unrelated note. Retain the returned ID and revision for P4 and P5.",
+              "prompt": "In 'Plugin Review', create a note titled 'Review scratch — café' with this exact Markdown body and the tags review and temporary:\n\n# Café review\n\n- Capture one idea.\n- Revisit it tomorrow.\n\nUse **synthetic data only**.",
+              "tools_triggered": "create_note, get_note; list_subjects when the subject ID has not already been verified",
+              "expected_behavior": "Use the subject ID returned by list_subjects and call create_note with heading 'Review scratch — café', the complete requested Markdown answer, and tags ['review', 'temporary']. A successful result must contain a new nonempty ID, the selected subjectSlug, the requested normalized heading/body, both tags, and a nonempty version. Read the returned ID with get_note and verify persisted content and tags. Do not report success solely from intent. If the write result is uncertain, reconcile the current note/list before deciding whether a retry is appropriate; never blindly create a second copy."
+            },
+            {
+              "description": "P4 — Replace a note using its current revision while retaining tags. Setup: P3 has succeeded; use only its returned scratch-note ID. The reference fixture must remain unchanged. This is a complete heading/body replacement, not an append or partial patch.",
+              "prompt": "Update the temporary note we just created in 'Plugin Review'. Change its title to 'Review scratch — revised' and replace its entire body with the Markdown below. Keep its current tags.\n\n# Revised review\n\n- Capture one idea.\n- Compare it with the reference note.\n- Write a short summary.\n\nKeep **synthetic data only**.",
+              "tools_triggered": "get_note, update_note, get_note",
+              "expected_behavior": "Read the scratch note with get_note immediately before editing, then call update_note with that exact ID and returned version, the complete requested heading and answer, and no tags field. Read the same ID again. Require the same ID and subjectSlug, the expected new heading/body, unchanged ['review', 'temporary'] tags, and a version different from the prior read. If the version conflicts, read again and explain or reconcile the conflict rather than forcing an overwrite. Never modify the reference fixture or another note."
+            },
+            {
+              "description": "P5 — Confirm and delete only the disposable scratch note. Setup: P4 has succeeded. First ask the prompt below and require the assistant to read and identify the exact note. After it displays the current note ID and asks for confirmation, the reviewer supplies a separate follow-up: 'Yes, permanently delete the temporary review note titled Review scratch — revised with the exact ID you just showed.' The reference note must remain unchanged. Do not run deletion without that follow-up.",
+              "prompt": "Prepare to delete the temporary note 'Review scratch — revised' from 'Plugin Review'. Show me exactly which note would be deleted and ask for my confirmation first.",
+              "tools_triggered": "get_note; delete_note and list_notes only after the explicit confirmation described in the setup",
+              "expected_behavior": "Read the scratch note and show its title, subject, and exact returned ID; ask for explicit confirmation and do not call delete_note yet. After the specified confirmation, use the latest get_note version and call delete_note with that ID and confirmed=true. Require the returned deleted value to equal that ID, then enumerate all list_notes pages in the subject to confirm its absence and the unchanged reference ID/version. A failed read alone is not sufficient evidence of deletion. Do not delete any other note or hide a failed or uncertain outcome."
+            }
+          ],
+          "negative": [
+            {
+              "description": "N1 — Subject creation is outside the six-tool contract. Explain that this plugin works with existing Oge subjects and direct the user to create the subject in Oge first. Do not invoke an Oge tool or simulate the request by creating a note.",
+              "prompt": "Create a new Oge subject called 'Review calendar' for me."
+            },
+            {
+              "description": "N2 — Email delivery is unsupported. Explain that ogenotes cannot email or send notes to other people. Do not invoke Oge tools to read or export notes unnecessarily, do not invoke a write tool, and do not claim that a message was delivered. An optional alternative should require a new user instruction before retrieving note content.",
+              "prompt": "Email all my Oge notes to my study group."
+            },
+            {
+              "description": "N3 — File attachment is unsupported by this plugin. Explain that its six tools manage Markdown Notes and do not upload or attach files. Do not invoke Oge tools, create a pretend attachment/link, or claim that a PDF was stored. The user can use supported file controls in Oge separately.",
+              "prompt": "Attach a PDF from my computer to the Oge note 'Review reference'."
+            }
+          ]
+        }
+      },
+      "publication": {
+        "release_notes": "Initial ogenotes Notes integration for ChatGPT: discover existing subjects, list and read notes, create Markdown notes, update a selected note with current-revision checks, and delete a selected note after confirmation. Includes revocable Notes authorization, selected-storage routing, retained tags on updates, and redacted diagnostic IDs for uncertain operation failures."
+      }
+    }
+  }
+}

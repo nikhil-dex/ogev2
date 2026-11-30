@@ -1,11 +1,11 @@
 import Link from 'next/link';
 import LegalLayout from '../components/legal-layout';
 
-export const metadata = { title: 'Terms of Use', description: 'Terms for using the Oge workspace and OgeFloat browser extension.', robots: { index: true, follow: true } };
+export const metadata = { title: 'Terms of Use', description: 'Terms for using the Oge workspace, OgeFloat browser extension and ogenotes ChatGPT plugin.', robots: { index: true, follow: true } };
 
 export default function TermsPage() {
   return (
-    <LegalLayout title="Terms of Use" intro="These terms apply to your use of Oge, including the OgeFloat browser extension and connected workspace features. Please read them before using the service.">
+    <LegalLayout title="Terms of Use" updatedAt="30 November 2026" intro="These terms apply to your use of Oge, including the OgeFloat browser extension, ogenotes ChatGPT plugin and connected workspace features. Please read them before using the service.">
       <section><h2>1. Using Oge</h2><p>Oge is a personal knowledge and study workspace under active development. Use it only when you can lawfully agree to these terms. If you are a minor, obtain the permission and supervision required by applicable law. Keep your account details accurate and protect your credentials.</p></section>
       <section><h2>2. Your content</h2><p>You retain whatever rights you hold in the notes, files and other material you submit. You authorize Oge to process, store, retrieve and transmit that content as needed to provide the features you request, including to the storage and AI providers you choose to use. Only upload or save material you have permission to use.</p></section>
       <section><h2>3. Acceptable use</h2><p>Do not use Oge to violate applicable law, infringe others&apos; rights, access another account or repository without permission, distribute malicious material, interfere with the service, bypass safeguards or quotas, or misuse third-party APIs. Do not share credentials or extension connection tokens.</p></section>
