@@ -18,7 +18,7 @@
       "interface": {
         "displayName": "ogenotes",
         "shortDescription": "Read and edit your Oge notes",
-        "longDescription": "Connect your Oge account to work with your Notes in ChatGPT. Browse existing subjects, list note titles, open selected notes, create Markdown notes, replace note headings and bodies, and permanently delete a selected note after explicit confirmation. Updates check the current note revision, and existing tags are retained unless you ask to change them.\n\nAn Oge account, completed storage setup, and an existing subject are required. Notes use the storage selected in Oge: MongoDB or a connected GitHub Vault. Authorize Notes read and write access, revoke the connection from Oge when needed, and reconnect after the 24-hour grant expires. No separate OpenAI API key is required.\n\nThe plugin manages Notes only. It does not create subjects, send email, upload files, or attach files to notes. Note content requested through the plugin is shared with ChatGPT.",
+        "longDescription": "Connect your Oge account to work with your Notes in ChatGPT. Browse existing subjects, list note titles, open selected notes, create Markdown notes, replace note headings and bodies, and permanently delete a selected note after explicit confirmation. Updates check the current note revision, and existing tags are retained unless you ask to change them.\n\nogenotes is free to use, with no paid access, purchases or subscriptions. An Oge account, completed storage setup, and an existing subject are required. Notes use the storage selected in Oge: MongoDB or a connected GitHub Vault. Authorize Notes read and write access, revoke the connection from Oge when needed, and reconnect after the 24-hour grant expires. No separate OpenAI API key is required.\n\nThe plugin manages Notes only. It does not create subjects, send email, upload files, or attach files to notes. Note content requested through the plugin is shared with ChatGPT.",
         "developerName": "Nikhil",
         "category": "Productivity",
         "capabilities": [],
@@ -89,10 +89,13 @@
               "prompt": "Attach a PDF from my computer to the Oge note 'Review reference'."
             }
           ]
-        }
+        },
+        "commerce": false,
+        "commerce_description": "ogenotes is free to use. It does not sell products, process payments, or require paid access or subscriptions."
       },
       "publication": {
-        "release_notes": "Initial ogenotes Notes integration for ChatGPT: discover existing subjects, list and read notes, create Markdown notes, update a selected note with current-revision checks, and delete a selected note after confirmation. Includes revocable Notes authorization, selected-storage routing, retained tags on updates, and redacted diagnostic IDs for uncertain operation failures."
+        "release_notes": "Initial ogenotes Notes integration for ChatGPT: discover existing subjects, list and read notes, create Markdown notes, update a selected note with current-revision checks, and delete a selected note after confirmation. Includes revocable Notes authorization, selected-storage routing, retained tags on updates, and redacted diagnostic IDs for uncertain operation failures.",
+        "countries": []
       }
     }
   }

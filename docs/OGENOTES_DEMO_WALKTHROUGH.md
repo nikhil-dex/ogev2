@@ -51,7 +51,7 @@ No placeholder video URL is supplied in the current package.
 
 Prepare a dedicated, already configured test account with the permissions and fixtures needed for every review case. Supply the actual login URL, account credentials, sign-in method, storage configuration, and instructions only through the secure review fields. A reviewer must not need the creator's mailbox, phone, personal social account, or production data to proceed.
 
-Keep reviewer access and synthetic fixtures working for future reviews. Country availability and commerce behavior must be confirmed by the creator separately; this walkthrough does not establish either fact.
+Keep reviewer access and synthetic fixtures working for future reviews. The creator confirmed free use and all supported countries on 2026-11-30; those choices are recorded in the package. This walkthrough still requires real recording, playback and reviewer-access checks.
 
 ## Evidence record
 

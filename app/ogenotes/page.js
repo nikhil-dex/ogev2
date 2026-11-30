@@ -36,6 +36,7 @@ export default function OgenotesPage() {
       <section>
         <h2>What it supports today</h2>
         <p>ogenotes manages notes inside existing subjects. Create subjects, configure storage and manage account settings in Oge. Sending email, attaching files, browsing arbitrary websites and managing other people’s workspaces are outside this plugin’s tools.</p>
+        <p>ogenotes is free to use, with no paid access, purchases or subscriptions. Public availability is planned for all countries supported by ChatGPT.</p>
         <p>The plugin is currently in private testing. Its public directory release is being prepared.</p>
         <Link className="oge-legal-action" href="/register">Open your Oge workspace ↗</Link>
       </section>
