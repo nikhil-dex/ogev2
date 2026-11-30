@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handlePluginMcp } from '../lib/oge-plugin-mcp.js';
+import { VaultGitHubError } from '../lib/oge-vault-github.js';
 
 const config = { origin: 'https://oge.example.com', resource: 'https://oge.example.com/mcp' };
 function request(method, params = {}, extra = {}, id = 0) {
   return new Request(config.resource, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...extra }, body: JSON.stringify({ jsonrpc: '2.0', id, method, params }) });
 }
 const never = async () => { throw Error('Unexpected access'); };
-const call = (req, overrides = {}) => handlePluginMcp(req, { config, authenticate: never, execute: never, ...overrides });
+const call = (req, overrides = {}) => handlePluginMcp(req, { config, authenticate: never, execute: never, reportError: () => {}, ...overrides });
 
 test('MCP disabled by default; initialize and discovery reveal only static schemas', async () => {
   assert.equal((await call(request('initialize'), { config: null })).status, 404);
@@ -58,4 +59,171 @@ test('unlinked ChatGPT receives a tool-level OAuth challenge without database ac
   assert.match(challenge, /resource_metadata=/);
   assert.match(challenge, /error_description=/);
   assert.match(challenge, /scope="notes:read"/);
+});
+
+const diagnosticIdKey = 'ogenotes/diagnostic_id';
+const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+
+test('MCP default diagnostics correlate failures without logging private request or error data', async (t) => {
+  const logged = [];
+  t.mock.method(console, 'error', (...args) => { logged.push(args); });
+  const sensitive = [
+    'private-heading', 'private-answer', 'private-note-id', 'private-revision',
+    'private-owner', 'private-grant', 'private-bearer', 'private-request-id',
+    'private-message', 'private-error-name', 'private-error-code', 'private-status',
+    'private-stack', 'private-cause-name', 'private-cause-code', 'private-cause-body',
+  ];
+  const failure = Object.assign(new Error('private-message'), {
+    name: 'private-error-name', code: 'private-error-code', status: 'private-status',
+    stack: 'private-stack', headers: { Authorization: 'private-bearer' },
+    cause: { name: 'private-cause-name', code: 'private-cause-code', message: 'private-cause-body' },
+    toJSON() { throw new Error('The raw error must never be serialized'); },
+  });
+  failure.cause.cause = failure;
+  let executions = 0;
+  const response = await call(request('tools/call', {
+    name: 'update_note', arguments: {
+      id: 'private-note-id', version: 'private-revision', heading: 'private-heading', answer: 'private-answer',
+    },
+  }, { Authorization: 'Bearer private-bearer', 'X-Request-Id': 'private-request-id' }, 'private-request-id'), {
+    reportError: undefined,
+    authenticate: async () => ({ ownerId: 'private-owner', grantHash: 'private-grant', scopes: ['notes:write'] }),
+    execute: async () => { executions++; throw failure; },
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.id, 'private-request-id');
+  assert.equal(body.result.isError, true);
+  const diagnosticId = body.result._meta[diagnosticIdKey];
+  assert.match(diagnosticId, uuid);
+  assert.equal(executions, 1);
+  assert.equal(logged.length, 1);
+  assert.equal(logged[0].length, 1);
+  const record = JSON.parse(logged[0][0]);
+  assert.deepEqual(record, {
+    event: 'ogenotes.mcp.failure', diagnosticId, operation: 'update_note', phase: 'execute',
+    errorName: 'UnknownError', errorCode: null, status: null,
+    errorCategory: 'unknown', causeCategory: 'unknown',
+  });
+  for (const value of sensitive) {
+    assert.equal(logged[0][0].includes(value), false, 'Private data appeared in server diagnostics');
+    assert.equal(JSON.stringify(body.result).includes(value), false, 'Private data appeared in the tool error');
+  }
+});
+
+test('MCP diagnostics retain only known provider and database failure categories', async () => {
+  const providerFailure = new VaultGitHubError('private-provider-message', 429);
+  providerFailure.cause = Object.assign(new Error('private-timeout-message'), { code: 'ETIMEDOUT' });
+  const databaseFailure = Object.assign(new Error('private-database-message'), {
+    name: 'MongoServerError', code: 112, status: 599,
+    cause: Object.assign(new Error('private-hostname'), { code: 'ENOTFOUND' }),
+  });
+  for (const [failure, expected] of [
+    [providerFailure, { errorName: 'VaultGitHubError', errorCode: null, status: 429, errorCategory: 'provider_rate_limit', causeCategory: 'timeout' }],
+    [databaseFailure, { errorName: 'MongoServerError', errorCode: 112, status: null, errorCategory: 'database', causeCategory: 'network' }],
+  ]) {
+    const records = [];
+    const response = await call(request('tools/call', { name: 'get_note', arguments: { id: 'note' } }, { Authorization: 'Bearer test' }), {
+      authenticate: async () => ({ scopes: ['notes:read'] }),
+      execute: async () => { throw failure; },
+      reportError: (record) => { records.push(record); },
+    });
+    const body = await response.json();
+    assert.equal(records.length, 1);
+    const { event, diagnosticId, operation, phase, ...errorFields } = records[0];
+    assert.equal(event, 'ogenotes.mcp.failure');
+    assert.equal(operation, 'get_note');
+    assert.equal(phase, 'execute');
+    assert.equal(diagnosticId, body.result._meta[diagnosticIdKey]);
+    assert.deepEqual(errorFields, expected);
+    assert.doesNotMatch(JSON.stringify(records), /private-/);
+    assert.doesNotMatch(JSON.stringify(body.result), /private-/);
+  }
+});
+
+test('MCP authentication failure has separate diagnostics and never starts execution', async () => {
+  const records = [];
+  let executions = 0;
+  const response = await call(request('tools/call', { name: 'list_subjects' }, { Authorization: 'Bearer private-token' }), {
+    authenticate: async () => { throw Object.assign(new Error('private-database-details'), { name: 'MongoServerSelectionError' }); },
+    execute: async () => { executions++; },
+    reportError: (record) => { records.push(record); },
+  });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.result.content[0].text, 'Oge authorization is temporarily unavailable. No note operation was started.');
+  assert.equal(executions, 0);
+  assert.equal(records.length, 1);
+  assert.equal(records[0].phase, 'authenticate');
+  assert.equal(records[0].operation, 'list_subjects');
+  assert.equal(records[0].errorCategory, 'database');
+  assert.equal(records[0].diagnosticId, body.result._meta[diagnosticIdKey]);
+  assert.doesNotMatch(JSON.stringify(records), /private-/);
+});
+
+test('MCP logger failures and pending reporters do not alter outcomes or retry writes', async () => {
+  const ids = new Set();
+  let executions = 0, reports = 0;
+  for (const reportError of [
+    () => { reports++; throw new Error('logger failed'); },
+    async () => { reports++; throw new Error('async logger failed'); },
+    () => { reports++; return new Promise(() => {}); },
+  ]) {
+    const response = await call(request('tools/call', {
+      name: 'delete_note', arguments: { id: 'note', version: 'current', confirmed: true },
+    }, { Authorization: 'Bearer test' }, 'same-rpc-id'), {
+      authenticate: async () => ({ scopes: ['notes:write'] }),
+      execute: async () => { executions++; throw new Error('provider failed'); },
+      reportError,
+    });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.id, 'same-rpc-id');
+    assert.equal(body.result.isError, true);
+    assert.equal(body.result.content[0].text, 'Oge could not confirm this operation. For a write, read the note or list the subject before retrying.');
+    const diagnosticId = body.result._meta[diagnosticIdKey];
+    assert.match(diagnosticId, uuid);
+    ids.add(diagnosticId);
+  }
+  assert.equal(executions, 3);
+  assert.equal(reports, 3);
+  assert.equal(ids.size, 3, 'Correlations must not be derived from the caller-controlled request ID');
+});
+
+test('MCP safe domain errors preserve their text while diagnostics omit that text', async () => {
+  const records = [];
+  const safeMessage = 'Note changed. Read the latest version first.';
+  const body = await (await call(request('tools/call', {
+    name: 'update_note', arguments: { id: 'note', version: 'stale', heading: 'Title', answer: 'Body' },
+  }, { Authorization: 'Bearer test' }), {
+    authenticate: async () => ({ scopes: ['notes:write'] }),
+    execute: async () => { throw Object.assign(new Error(safeMessage), { name: 'OgePluginError' }); },
+    reportError: (record) => { records.push(record); },
+  })).json();
+  assert.equal(body.result.content[0].text, safeMessage);
+  assert.equal(records[0].errorCategory, 'domain');
+  assert.equal(JSON.stringify(records).includes(safeMessage), false);
+});
+
+test('MCP success, discovery, validation and OAuth challenges do not produce failure logs', async () => {
+  const records = [];
+  const options = { reportError: (record) => { records.push(record); } };
+  await call(request('tools/list'), options);
+  await call(request('tools/call', { name: 'private-unknown-operation' }), options);
+  const unlinked = await (await call(request('tools/call', { name: 'list_subjects' }), options)).json();
+  assert.match(unlinked.result._meta['mcp/www_authenticate'][0], /invalid_token/);
+  assert.equal(unlinked.result._meta[diagnosticIdKey], undefined);
+  const invalid = await call(request('tools/call', { name: 'list_subjects' }, { Authorization: 'Bearer expired' }), {
+    ...options, authenticate: async () => null,
+  });
+  assert.equal(invalid.status, 401);
+  const denied = await (await call(request('tools/call', { name: 'list_subjects' }, { Authorization: 'Bearer test' }), {
+    ...options, authenticate: async () => ({ scopes: ['notes:write'] }),
+  })).json();
+  assert.match(denied.result._meta['mcp/www_authenticate'][0], /insufficient_scope/);
+  const success = await (await call(request('tools/call', { name: 'list_subjects' }, { Authorization: 'Bearer test' }), {
+    ...options, authenticate: async () => ({ scopes: ['notes:read'] }), execute: async () => ({ subjects: [] }),
+  })).json();
+  assert.deepEqual(success.result.structuredContent, { subjects: [] });
+  assert.deepEqual(records, []);
 });
