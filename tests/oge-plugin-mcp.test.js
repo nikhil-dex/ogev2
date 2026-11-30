@@ -279,3 +279,44 @@ test('MCP success, discovery, validation and OAuth challenges do not produce fai
   assert.deepEqual(success.result.structuredContent, { subjects: [] });
   assert.deepEqual(records, []);
 });
+
+test('MCP negotiates JSON media ranges rather than matching substrings', async () => {
+  for (const Accept of ['APPLICATION/JSON', 'application/json, text/event-stream', 'application/*', '*/*', 'text/event-stream, application/json;q=0.5']) {
+    assert.equal((await call(request('tools/list', {}, { Accept }))).status, 200, Accept);
+  }
+  for (const Accept of ['', 'text/event-stream', 'application/jsonx', 'application/json;q=0', 'application/json;q=0, */*', 'application/*;q=0, */*', 'text/plain;note="ignored, application/json, ignored"']) {
+    assert.equal((await call(request('tools/list', {}, { Accept }))).status, 406, Accept);
+  }
+});
+test('MCP accepts UTF-8 JSON content types and rejects unsupported or malformed media types', async () => {
+  for (const type of ['application/json', 'Application/JSON; charset=UTF-8', 'application/json; charset="utf-8"']) {
+    assert.equal((await call(request('tools/list', {}, { 'Content-Type': type }))).status, 200, type);
+  }
+  for (const type of ['application/jsonx', 'application/json; charset=latin1', 'application/json; broken', 'application/json, text/plain']) {
+    assert.equal((await call(request('tools/list', {}, { 'Content-Type': type }))).status, 415, type);
+  }
+  assert.equal((await call(request('tools/list', {}, { 'MCP-Protocol-Version': '' }))).status, 400);
+});
+test('MCP rejects non-object params and explicit null arguments before authentication', async () => {
+  let accessed = 0;
+  const options = { authenticate: async () => { accessed++; return { scopes: ['notes:read'] }; }, execute: async () => { accessed++; return {}; } };
+  for (const params of [null, false, 0, '', [], 'invalid']) {
+    const body = await (await call(request('tools/call', params, { Authorization: 'Bearer test' }), options)).json();
+    assert.equal(body.error.code, -32602);
+  }
+  for (const args of [null, false, 0, '', [], 'invalid']) {
+    const body = await (await call(request('tools/call', { name: 'list_subjects', arguments: args }, { Authorization: 'Bearer test' }), options)).json();
+    assert.equal(body.error.code, -32602);
+  }
+  assert.equal(accessed, 0);
+  const missingArgs = await call(request('tools/call', { name: 'list_subjects' }, { Authorization: 'Bearer test' }), options);
+  assert.equal((await missingArgs.json()).result.isError, undefined);
+  assert.equal(accessed, 2);
+});
+test('MCP validates notifications without invoking any tools', async () => {
+  const req = params => new Request(config.resource, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized', params }) });
+  assert.equal((await call(req({}))).status, 202);
+  assert.equal((await call(req(null))).status, 400);
+  const emptyMethod = await (await call(request('  '))).json();
+  assert.equal(emptyMethod.error.code, -32600);
+});
