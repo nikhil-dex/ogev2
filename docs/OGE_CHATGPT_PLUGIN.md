@@ -18,7 +18,7 @@ The subsequent public-readiness pass verified intentional stale-revision rejecti
 
 ## Milestone 1 — internal Notes tool foundation (implemented)
 
-Six tools: list_subjects, list_notes, get_note, create_note, update_note, delete_note.
+Previously deployed six-tool inventory: list_subjects, list_notes, get_note, create_note, update_note, delete_note.
 Server-only service consumes a verified OAuth principal from the MCP transport. Read/write scopes, owner fences, bounded listing, revision checks, explicit deletion confirmation parameter and existing Vault batch writer are in place. A confirmation parameter is not proof of human approval; the host must present confirmation for destructive actions. Existing Notes interfaces remain unchanged. Uncertain writes are not automatically retried.
 
 ## Milestone 2 — account connection (implemented; live connect/revoke/reconnect verified)

@@ -33,7 +33,7 @@ export async function GET(request) {
     );
     if (!user?.googleSub) return json({ error: 'Extension connection expired or revoked.' }, 401);
     const subjects = await db.collection('subjects')
-      .find({ ownerId: user.googleSub }, { projection: { _id: 0, slug: 1, name: 1 } })
+      .find({ ownerId: user.googleSub, vaultRetiredAt: { $exists: false } }, { projection: { _id: 0, slug: 1, name: 1 } })
       .sort({ createdAt: 1 }).limit(1000).toArray();
     return json({ subjects, vaultReady: vaultCaptureAvailable(user) });
   } catch (error) {

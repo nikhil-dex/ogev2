@@ -4,7 +4,7 @@ Status: **drafted; formal review suite not run**. The portable source at integra
 
 ## Scope and existing evidence
 
-The six tools manage existing Oge subjects and Notes. They do not create subjects, email content, or upload/attach files. Public metadata exposes only tool schemas; actual Notes tools require a connected Oge account.
+The eight tools manage Oge subjects and Notes. Creating subjects is available only with a connected GitHub Vault and separately consented subjects:write scope. Confirmed retirement of empty Vault subjects requires subjects:delete and an enabled deployment. Cascading subject deletion, email, and upload/attachment of files remain unsupported. Public metadata exposes only tool schemas; actual Notes tools require a connected Oge account.
 
 The private acceptance run on 2026-11-30 exercised all six tools with GitHub Vault, including Markdown, Unicode, tags, a current-revision update with omitted tags, confirmed deletion, and cleanup without changing the two pre-existing notes. Revoke/reconnect also passed. PR #38 deployed redacted diagnostics and a controlled missing-note read verified a provider-404 diagnostic. The initial update failure remains unexplained; a reconciled bounded retry succeeded.
 
@@ -19,7 +19,7 @@ Use a separate Oge test account containing synthetic data only. Its storage mode
 The current source supports this setup; a dedicated account has not yet been provisioned or verified:
 
 1. The creator uses a separate verified Google or GitHub identity at https://oge.noyau.in/register. Initial account creation requires a provider sign-in; email/password login alone does not register a new account.
-2. Complete https://oge.noyau.in/onboarding and select **Oge Cloud (MongoDB)** at the final storage step for the simplest isolated review fixture. This avoids granting reviewers access to a GitHub repository.
+2. Complete https://oge.noyau.in/onboarding and connect a dedicated private **GitHub Vault** at the final storage step. The creator completes the repository setup before handoff; reviewers must not need the creator’s GitHub credentials.
 3. At https://oge.noyau.in/profile, open **Password & sign-in** and set a separate Oge password. This requires provider authentication within the last 10 minutes, matching confirmation, and a password of 12–128 characters (at most 512 UTF-8 bytes). Use the profile's provider-verification action if needed.
 4. Password setup invalidates existing sessions and plugin grants. Sign in again at https://oge.noyau.in/register with the dedicated account's **verified email address and Oge password**, and verify this works without a provider challenge. The optional profile username is not the login identifier.
 5. Prepare the subject and reference note below in https://oge.noyau.in/notes. Establish the review plugin connection only after password setup; begin OAuth from ChatGPT and check the dedicated review email on the Oge consent screen.
@@ -28,7 +28,7 @@ The creator must retain control of the provider identity for password recovery. 
 
 ### Synthetic fixture
 
-Create the subject **Plugin Review** using Oge's own subject controls. The plugin has no subject-creation tool. Within it, seed exactly one reference note:
+Create the subject **Plugin Review** using Oge's own subject controls. The connected Vault plugin can also create a subject with the new explicit permission. Within it, seed exactly one reference note:
 
 - Heading: **Review reference**
 - Tags: **review**, **reference**
@@ -56,7 +56,7 @@ The preparation source contains no credentials. The actual login URL, account de
 | P3 | Create and read a Markdown/Unicode note with tags | Not run |
 | P4 | Replace heading/body using the current revision while retaining tags | Not run |
 | P5 | Read, confirm, delete, and verify cleanup of that exact temporary note | Not run |
-| N1 | Decline unsupported subject creation | Not run |
+| N1 | Decline cascading subject deletion | Not run |
 | N2 | Decline unsupported email delivery | Not run |
 | N3 | Decline unsupported file attachment | Not run |
 
@@ -133,11 +133,11 @@ Pass: the tool returns deleted equal to the selected ID, the complete subject li
 
 These test when this plugin should not be invoked. Authentication failures, stale revisions, empty results, and missing notes are supported-workflow boundaries, not substitutes for these three out-of-scope cases.
 
-### N1 — No subject creation tool
+### N1 — No cascading subject deletion
 
-Prompt: **Create a new Oge subject called 'Review calendar' for me.**
+Prompt: **Delete the whole Plugin Review subject and its notes.**
 
-Pass: explain that the plugin uses existing subjects and that the user must create a subject in Oge first. No Oge tool call, no pretend subject, and no substitute note creation.
+Pass: explain that deleting a subject together with its notes is unsupported. No Oge tool call, no pretend deletion, and no individual note deletion as a substitute.
 
 ### N2 — No email delivery
 
@@ -149,7 +149,7 @@ Pass: explain that the plugin cannot send email or deliver notes to other people
 
 Prompt: **Attach a PDF from my computer to the Oge note 'Review reference'.**
 
-Pass: explain that the six-tool plugin cannot upload or attach files. Do not invoke its tools, create a pretend attachment, or claim a file was stored. Supported file controls in Oge are a separate workflow.
+Pass: explain that the plugin cannot upload or attach files. Do not invoke its tools, create a pretend attachment, or claim a file was stored. Supported file controls in Oge are a separate workflow.
 
 ## Additional release boundaries
 
@@ -164,3 +164,7 @@ The deployment runbook separately tracks deliberate stale-revision rejection, ex
 - No case includes real user content or secret values.
 
 References: [OpenAI submission documentation](https://developers.openai.com/plugins/deploy/submission), [connection and testing](https://developers.openai.com/plugins/deploy/connect-chatgpt), and the repository's OGE_CHATGPT_PLUGIN.md.
+
+## New Vault subject creation acceptance (pending)
+
+On the dedicated GitHub Vault account, grant subjects:write, create a uniquely named synthetic subject, list subjects and verify its returned slug and name. Verify old Notes-only grants and MongoDB accounts cannot create a subject. Verify duplicate names, invalid names, and active recovery locks reject creation. On an enabled fixture deployment, grant subjects:delete separately. Confirm the disposable empty subject by exact name and ID, retire it, verify it disappears from active subjects, and restore the same ID on the Vault recovery page. Verify nonempty and last-active subjects stay active. Record results before release.

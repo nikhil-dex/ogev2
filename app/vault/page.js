@@ -119,6 +119,7 @@ export default async function VaultPage({ searchParams }) {
             {previewEnabled && !mainPreviewEnabled &&
               <Link className="oge-primary-link" href="/vault/preview">Open legacy Notes preview →</Link>}
             {mainPreviewEnabled && <Link className="oge-primary-link" href="/vault/notes">Open My Notes →</Link>}
+            {mainPreviewEnabled && <Link className="oge-primary-link" href="/vault/subjects/recovery">Restore retired subjects →</Link>}
             {githubVaultFilesEnabled(user) &&
               <Link className="oge-primary-link" href="/files">Open My Files →</Link>}
             {capturePreviewEnabled && <Link className="oge-primary-link" href="/vault/capture">Write a Quick Note →</Link>}

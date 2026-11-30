@@ -9,7 +9,7 @@ test('extension subject listing is read-only, token-scoped and owner-scoped', as
   assert.doesNotMatch(route, /export async function POST/);
   assert.match(route, /hashExtensionToken\(token\)/);
   assert.match(route, /extensionTokenExpiresAt: \{ \$gt: new Date\(\) \}/);
-  assert.match(route, /find\(\{ ownerId: user\.googleSub \}/);
+  assert.match(route, /find\(\{ ownerId: user\.googleSub, vaultRetiredAt: \{ \$exists: false \} \}/);
   assert.match(route, /projection: \{ _id: 0, slug: 1, name: 1 \}/);
   assert.match(proxy, /pathname === '\/api\/extension\/subjects'/);
 });

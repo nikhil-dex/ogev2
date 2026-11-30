@@ -22,6 +22,8 @@ import { validatedNote } from '../lib/oge-vault-notes.js';
 import { issuePluginCode, exchangePluginCode, authenticatePluginToken, revokePluginGrant, pkceChallenge } from '../lib/oge-plugin-oauth.js';
 import { handlePluginMcp } from '../lib/oge-plugin-mcp.js';
 import { executeOgeNoteTool } from '../lib/oge-plugin-notes.js';
+import { restoreRetiredEmptyVaultSubject } from '../lib/oge-vault-empty-subject-restore.js';
+import { retireEmptyVaultSubject } from '../lib/oge-vault-empty-subject-retirement.js';
 import { sealDraft } from '../lib/oge-vault-hybrid-drafts.js';
 import { fixture as gitFixture } from './helpers/vault-git-fixture.js';
 
@@ -1513,5 +1515,173 @@ test('ChatGPT plugin Vault write excludes imports and releases owner fences afte
     assert.equal(ctx.f.getHead(), head);
     await assertPluginVaultWritersReleased(db, ctx);
     assert.equal(await withVaultOwnerImportExclusive(db, ctx.scope, async () => 'available'), 'available');
+  });
+});
+
+test('ChatGPT subject creation is Vault-only, scoped, normalized, and fenced', realDatabase, async () => {
+  await isolatedDatabase(async (db) => {
+    const ctx = await guardedPluginVault(db);
+    const token = await connectPlugin(db, ctx.ownerId, epochA, ['notes:read', 'subjects:write']);
+    const options = {
+      env: { OGE_VAULT_MAIN_PREVIEW: 'true', OGE_VAULT_HYBRID_DRAFT_PREVIEW: 'true' },
+      createVaultClient: async (_db, credential, flags) => {
+        assert.equal(credential.ownerId, ctx.ownerId);
+        assert.equal(flags.readOnly, true);
+        return ctx.f.client;
+      },
+    };
+    const call = pluginCaller(db, token, options);
+    const created = await call('create_subject', { name: '  Plugin   Review  ' });
+    assert.equal(created.result?.name, 'Plugin Review');
+    assert.ok(created.result?.slug);
+    const row = await db.collection('subjects').findOne({ ownerId: ctx.ownerId, slug: created.result.slug });
+    assert.equal(row?.name, 'Plugin Review');
+    assert.equal((await db.collection('notes').countDocuments({ ownerId: ctx.ownerId })), 0);
+    assert.match((await call('create_subject', { name: 'Plugin Review' })).error, /already exists/);
+    await db.collection('users').updateOne({ googleSub: ctx.ownerId }, { $set: { vaultImportLock: { state: 'acquired' } } });
+    assert.match((await call('create_subject', { name: 'Blocked' })).error, /import or recovery/);
+    await db.collection('users').updateOne({ googleSub: ctx.ownerId }, { $unset: { vaultImportLock: '' }, $set: { notesStorage: 'mongodb' } });
+    assert.match((await call('create_subject', { name: 'Mongo forbidden' })).error, /only with a connected GitHub Vault/);
+    assert.equal(await db.collection('subjects').countDocuments({ ownerId: ctx.ownerId }), 2);
+  });
+});
+
+test('internal Vault empty-subject retirement is disabled without its own gate', async () => {
+  const inaccessible = { collection() { throw Error('Unexpected database access'); } };
+  await assert.rejects(retireEmptyVaultSubject(inaccessible, null, null, { env: {} }), /vault-empty-subject-retirement-disabled/);
+});
+
+test('internal empty Vault retirement retains recoverable metadata and never writes GitHub', realDatabase, async () => {
+  await isolatedDatabase(async db => {
+    const ctx = await guardedPluginVault(db);
+    const other = randomUUID();
+    await db.collection('subjects').insertOne({ ownerId: ctx.ownerId, slug: other, name: 'Keep' });
+    const client = { ...ctx.f.client, readOnly: true, vault: { repoId: ctx.repoId, installationId: 34 } };
+    const identity = { ownerId: ctx.ownerId, repoId: ctx.repoId, installationId: 34, subjectId: ctx.subject };
+    const options = { credential: { sessionVersion: epochA }, confirmed: true, expectedName: 'Guarded Vault',
+      env: { OGE_VAULT_MAIN_PREVIEW: 'true', OGE_VAULT_EMPTY_SUBJECT_RETIRE_INTERNAL: 'true' } };
+    const result = await retireEmptyVaultSubject(db, client, identity, options);
+    assert.equal(result.retired, true);
+    assert.equal(result.subjectRetained, true);
+    assert.equal(result.githubFilesChanged, false);
+    assert.equal(ctx.writes.length, 0);
+    const row = await db.collection('subjects').findOne({ ownerId: ctx.ownerId, slug: ctx.subject });
+    assert.ok(row.vaultRetiredAt instanceof Date);
+    assert.equal(row.vaultDeletionState, 'locked');
+    assert.equal(row.vaultDeletionOperationId, result.operationId);
+    const job = await db.collection('vault_subject_deletion_jobs').findOne({ operationId: result.operationId });
+    assert.equal(job.state, 'metadata-retired');
+    assert.equal(job.destructiveEnabled, false);
+    assert.equal((await db.collection('users').findOne({ googleSub: ctx.ownerId })).vaultImportLock, undefined);
+    assert.ok(await db.collection('subjects').findOne({ ownerId: ctx.ownerId, slug: other }));
+    assert.equal((await retireEmptyVaultSubject(db, client, { ...identity, subjectId: other }, { ...options, expectedName: 'Keep' })).reason, 'last-active-subject');
+  });
+});
+
+test('internal Vault empty retirement blocks actual notes and releases preflight fences', realDatabase, async () => {
+  await isolatedDatabase(async db => {
+    const ctx = await guardedPluginVault(db);
+    await db.collection('subjects').insertOne({ ownerId: ctx.ownerId, slug: randomUUID(), name: 'Keep' });
+    const note = (await ctx.call('create_note', { subjectSlug: ctx.subject, heading: 'Keep note', answer: 'Never cascade' })).result;
+    assert.ok(note?.id);
+    const head = ctx.f.getHead();
+    const writes = ctx.writes.length;
+    const client = { ...ctx.f.client, readOnly: true, vault: { repoId: ctx.repoId, installationId: 34 } };
+    const identity = { ownerId: ctx.ownerId, repoId: ctx.repoId, installationId: 34, subjectId: ctx.subject };
+    const options = { credential: { sessionVersion: epochA }, confirmed: true, expectedName: 'Guarded Vault',
+      env: { OGE_VAULT_MAIN_PREVIEW: 'true', OGE_VAULT_EMPTY_SUBJECT_RETIRE_INTERNAL: 'true' } };
+    const result = await retireEmptyVaultSubject(db, client, identity, options);
+    assert.equal(result.retired, false);
+    assert.equal(result.reason, 'github-notes-exist');
+    assert.equal(result.noteCount, 1);
+    assert.equal(ctx.f.getHead(), head);
+    assert.equal(ctx.writes.length, writes);
+    const row = await db.collection('subjects').findOne({ ownerId: ctx.ownerId, slug: ctx.subject });
+    assert.equal(row.vaultRetiredAt, undefined);
+    assert.equal(row.vaultDeletionState, undefined);
+    assert.equal((await db.collection('users').findOne({ googleSub: ctx.ownerId })).vaultImportLock, undefined);
+    assert.equal((await ctx.call('get_note', { id: note.id })).result.version, note.version);
+  });
+});
+
+test('internal Vault empty retirement rejects linked subjects, changed heads and pending drafts', realDatabase, async () => {
+  await isolatedDatabase(async db => {
+    const ctx = await guardedPluginVault(db);
+    await db.collection('subjects').insertOne({ ownerId: ctx.ownerId, slug: randomUUID(), name: 'Keep' });
+    const client = { ...ctx.f.client, readOnly: true, vault: { repoId: ctx.repoId, installationId: 34 } };
+    const identity = { ownerId: ctx.ownerId, repoId: ctx.repoId, installationId: 34, subjectId: ctx.subject };
+    const options = { credential: { sessionVersion: epochA }, confirmed: true, expectedName: 'Guarded Vault',
+      env: { OGE_VAULT_MAIN_PREVIEW: 'true', OGE_VAULT_EMPTY_SUBJECT_RETIRE_INTERNAL: 'true' } };
+    await db.collection('learningTracks').insertOne({ ownerId: ctx.ownerId, subjectSlug: ctx.subject });
+    assert.equal((await retireEmptyVaultSubject(db, client, identity, options)).reason, 'subject-linked-to-learning-track');
+    await db.collection('learningTracks').deleteMany({ ownerId: ctx.ownerId });
+    await db.collection('vault_drafts').insertOne({ ownerId: ctx.ownerId, repoId: ctx.repoId, noteId: randomUUID() });
+    assert.equal((await retireEmptyVaultSubject(db, client, identity, options)).reason, 'pending-vault-drafts');
+    await db.collection('vault_drafts').deleteMany({ ownerId: ctx.ownerId });
+    assert.equal((await retireEmptyVaultSubject(db, client, identity, { ...options, planner: async () => ({
+      ready: true, advisoryOnly: true, snapshot: 'a'.repeat(40), files: [],
+    }) })).reason, 'github-head-changed');
+    const row = await db.collection('subjects').findOne({ ownerId: ctx.ownerId, slug: ctx.subject });
+    assert.equal(row.vaultRetiredAt, undefined);
+    assert.equal(row.vaultDeletionState, undefined);
+    assert.equal(ctx.writes.length, 0);
+  });
+});
+
+test('MCP empty-subject deletion is opt-in, independently consented and restorable', realDatabase, async () => {
+  await isolatedDatabase(async db => {
+    const ctx = await guardedPluginVault(db);
+    const other = randomUUID();
+    await db.collection('subjects').insertOne({ ownerId: ctx.ownerId, slug: other, name: 'Keep' });
+    const client = { ...ctx.f.client, readOnly: true, vault: { repoId: ctx.repoId, installationId: 34 } };
+    const token = await connectPlugin(db, ctx.ownerId, epochA, ['notes:read', 'notes:write', 'subjects:write', 'subjects:delete']);
+    const env = { OGE_VAULT_MAIN_PREVIEW: 'true', OGE_CHATGPT_VAULT_EMPTY_SUBJECT_DELETE: 'true' };
+    const createVaultClient = async () => client;
+    const call = pluginCaller(db, token, { env, createVaultClient });
+    const off = pluginCaller(db, token, { env: { OGE_VAULT_MAIN_PREVIEW: 'true' }, createVaultClient });
+    const args = { subjectSlug: ctx.subject, name: 'Guarded Vault', confirmed: true };
+    assert.match((await off('delete_subject', args)).error, /not enabled/);
+    const deleted = await call('delete_subject', args);
+    assert.equal(deleted.result?.deleted, ctx.subject);
+    assert.equal(deleted.result?.recoverable, true);
+    const visible = (await call('list_subjects')).result;
+    assert.deepEqual(visible.subjects.map(s => s.slug), [other]);
+    assert.deepEqual(visible.retiredSubjects.map(s => s.slug), [ctx.subject]);
+    const row = await db.collection('subjects').findOne({ ownerId: ctx.ownerId, slug: ctx.subject });
+    await assert.rejects(restoreRetiredEmptyVaultSubject(db, {
+      ownerId: ctx.ownerId, subjectId: ctx.subject, operationId: randomUUID(),
+    }, { credential: { sessionVersion: epochA }, env, createVaultClient }), /restore-conflict/);
+    assert.equal((await restoreRetiredEmptyVaultSubject(db, {
+      ownerId: ctx.ownerId, subjectId: ctx.subject, operationId: row.vaultDeletionOperationId,
+    }, { credential: { sessionVersion: epochA }, env, createVaultClient })).restored, ctx.subject);
+    const restored = (await call('list_subjects')).result;
+    assert.equal(restored.subjects.length, 2);
+    assert.equal(restored.retiredSubjects, undefined);
+    assert.equal(ctx.writes.length, 0);
+  });
+});
+
+test('MCP subject retirement rejects a grant revoked during the fresh GitHub scan', realDatabase, async () => {
+  await isolatedDatabase(async db => {
+    const ctx = await guardedPluginVault(db);
+    await db.collection('subjects').insertOne({ ownerId: ctx.ownerId, slug: randomUUID(), name: 'Keep' });
+    const token = await connectPlugin(db, ctx.ownerId, epochA, ['notes:read', 'subjects:delete']);
+    let revoked = false;
+    const client = { ...ctx.f.client, readOnly: true, vault: { repoId: ctx.repoId, installationId: 34 },
+      async call(path, options) {
+        if (!revoked) { revoked = true; await revokePluginGrant(db, ctx.ownerId, epochA); }
+        return ctx.f.client.call(path, options);
+      } };
+    const call = pluginCaller(db, token, {
+      env: { OGE_VAULT_MAIN_PREVIEW: 'true', OGE_CHATGPT_VAULT_EMPTY_SUBJECT_DELETE: 'true' },
+      createVaultClient: async () => client,
+    });
+    const result = await call('delete_subject', { subjectSlug: ctx.subject, name: 'Guarded Vault', confirmed: true });
+    assert.equal(result.result, undefined);
+    assert.ok(result.error);
+    const row = await db.collection('subjects').findOne({ ownerId: ctx.ownerId, slug: ctx.subject });
+    assert.equal(row.vaultRetiredAt, undefined);
+    assert.equal(row.vaultDeletionState, undefined);
+    assert.equal(ctx.writes.length, 0);
   });
 });

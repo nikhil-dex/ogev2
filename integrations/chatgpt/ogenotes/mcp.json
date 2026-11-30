@@ -15,7 +15,9 @@
             },
             "baseScopes": [
               "notes:read",
-              "notes:write"
+              "notes:write",
+              "subjects:write",
+              "subjects:delete"
             ],
             "defaultScopes": [],
             "oidcEnabled": false

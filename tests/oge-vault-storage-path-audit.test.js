@@ -63,6 +63,9 @@ test('Phase C manifest explicitly categorizes backup import, review restore and 
   assert.equal(manifest['app/api/revision-history/route.js'].cutoverBlocker, true);
   assert.equal(manifest['app/api/extension/quick-note/route.js'].cutoverBlocker, true);
   assert.equal(manifest['lib/oge-vault-subject-finalization.js'].cutoverBlocker, false);
+  assert.deepEqual(manifest['lib/oge-vault-empty-subject-retirement.js'], {
+    collections: ['notes'], action: 'legacy-content-absence-safety-check', cutoverBlocker: false,
+  });
   for (const path of ['app/api/notes/route.js', 'app/api/quick-notes/route.js',
     'app/api/personal-quick-notes/route.js', 'app/api/backup/route.js']) {
     assert.equal(manifest[path].cutoverBlocker, true);

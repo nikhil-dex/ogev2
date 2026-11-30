@@ -69,7 +69,7 @@ To make missing public metadata fail the command as well:
 
     node integrations/chatgpt/ogenotes/validate-package.mjs --require-metadata
 
-The validator checks the package's supported field shapes, known endpoint/client configuration, exact case counts and field types, asset format/dimensions/size, app-binding exclusions, and obvious credential patterns. It also checks tool annotations against the actual local six-tool contract. It makes no network calls, creates no archive, and cannot verify identity, website contents, reviewer access, a video, or review outcomes.
+The validator checks the package's supported field shapes, known endpoint/client configuration, exact case counts and field types, asset format/dimensions/size, app-binding exclusions, and obvious credential patterns. It also checks tool annotations against the actual local eight-tool contract. It makes no network calls, creates no archive, and cannot verify identity, website contents, reviewer access, a video, or review outcomes.
 
 A successful offline check is not a statement that this package is ready to submit. The generic portable JSON schemas do not describe every OpenAI extension; host ingestion and portal validation remain required.
 

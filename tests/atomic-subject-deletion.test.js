@@ -28,7 +28,7 @@ function fakeDb({ subject = { _id: 'subject-id' }, count = 2, accountMatched = 1
         },
         async countDocuments(filter, options) {
           calls.push('countSubjects');
-          assert.deepEqual(filter, { ownerId: 'owner-a' });
+          assert.deepEqual(filter, { ownerId: 'owner-a', vaultRetiredAt: { $exists: false } });
           assert.equal(options.session, session);
           return count;
         },
@@ -42,7 +42,7 @@ function fakeDb({ subject = { _id: 'subject-id' }, count = 2, accountMatched = 1
       if (name === 'users') return {
         async updateOne(filter, update, options) {
           calls.push('touchAccount');
-          assert.deepEqual(filter, { googleSub: 'owner-a', sessionVersion: '4f27a983-6542-40c3-8cb8-215e08a15fe0' });
+          assert.deepEqual(filter, { googleSub: 'owner-a', sessionVersion: '4f27a983-6542-40c3-8cb8-215e08a15fe0', 'vault.status': { $ne: 'connected' } });
           assert.ok(update.$set.updatedAt instanceof Date);
           assert.equal(options.session, session);
           return { matchedCount: accountMatched };
@@ -70,7 +70,7 @@ test('deletes notes and their subject in one transaction after account check', a
 });
 
 test('missing or only remaining subject causes no deletion', async () => {
-  for (const [options, expected] of [[{ subject: null }, 'not-found'], [{ count: 1 }, 'last-subject']]) {
+  for (const [options, expected] of [[{ subject: null }, 'not-found'], [{ subject: { _id: 'subject-id', vaultRetiredAt: new Date() } }, 'retired-subject'], [{ subject: { _id: 'subject-id', vaultDeletionState: 'locked' } }, 'retired-subject'], [{ count: 1 }, 'last-subject']]) {
     const { db, calls } = fakeDb(options);
     assert.deepEqual(await deleteSubjectAtomically(db, 'owner-a', 'subject-a', { sessionVersion: '4f27a983-6542-40c3-8cb8-215e08a15fe0' }), { status: expected });
     assert.ok(!calls.includes('deleteNotes'));

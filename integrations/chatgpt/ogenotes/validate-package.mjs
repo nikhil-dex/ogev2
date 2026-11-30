@@ -206,7 +206,7 @@ const auth = server.extensions?.['com.openai']?.auth;
 equal(auth?.type, 'oauth', 'Private Notes tools require OAuth');
 equal(auth?.client, { mode: 'provided', clientId: 'oge-chatgpt', tokenEndpointAuthMethod: 'none' },
   'Preserve the predefined public OAuth client; do not add a secret or change registration mode');
-equal(auth?.baseScopes, ['notes:read', 'notes:write'], 'Request only the supported Notes scopes');
+equal(auth?.baseScopes, ['notes:read', 'notes:write', 'subjects:write', 'subjects:delete'], 'Request only the supported Notes and subject scopes');
 equal(auth?.defaultScopes, [], 'Do not inherit additional default scopes');
 equal(auth?.oidcEnabled, false, 'This connection does not use OpenID Connect');
 check(!own(server.extensions?.['com.openai'], 'review'), 'Single-MCP cases belong only in plugin.json');
@@ -214,18 +214,18 @@ check(!own(server.extensions?.['com.openai'], 'review'), 'Single-MCP cases belon
 try {
   const source = path.resolve(root, '../../../lib/oge-plugin-tools.js');
   const { OGE_NOTE_TOOLS } = await import(pathToFileURL(source).href);
-  const expectedNames = ['list_subjects', 'list_notes', 'get_note', 'create_note', 'update_note', 'delete_note'];
-  equal(OGE_NOTE_TOOLS.map((tool) => tool.name), expectedNames, 'Actual local tool inventory differs from the six declared behaviors');
+  const expectedNames = ['list_subjects', 'list_notes', 'get_note', 'create_note', 'update_note', 'delete_note', 'create_subject', 'delete_subject'];
+  equal(OGE_NOTE_TOOLS.map((tool) => tool.name), expectedNames, 'Actual local tool inventory differs from the eight declared behaviors');
   OGE_NOTE_TOOLS.forEach((tool, index) => {
     for (const key of ['readOnlyHint', 'openWorldHint', 'destructiveHint'])
       check(typeof tool.annotations?.[key] === 'boolean', tool.name + ' is missing boolean annotation ' + key);
     equal(tool.annotations.readOnlyHint, index < 3, tool.name + ' read-only annotation is incorrect');
-    equal(tool.annotations.destructiveHint, index >= 4, tool.name + ' destructive annotation is incorrect');
-    equal(tool.securitySchemes, [{ type: 'oauth2', scopes: [index < 3 ? 'notes:read' : 'notes:write'] }],
+    equal(tool.annotations.destructiveHint, ['update_note', 'delete_note', 'delete_subject'].includes(tool.name), tool.name + ' destructive annotation is incorrect');
+    equal(tool.securitySchemes, [{ type: 'oauth2', scopes: [tool.name === 'delete_subject' ? 'subjects:delete' : tool.name === 'create_subject' ? 'subjects:write' : index < 3 ? 'notes:read' : 'notes:write'] }],
       tool.name + ' OAuth scope declaration is incorrect');
   });
-  checked.push('Actual local six-tool inventory and required annotation types');
-} catch { errors.push('Cannot inspect the local six-tool contract'); }
+  checked.push('Actual local eight-tool inventory and required annotation types');
+} catch { errors.push('Cannot inspect the local eight-tool contract'); }
 
 if (errors.length) {
   console.error('Preparation validation FAILED:');
