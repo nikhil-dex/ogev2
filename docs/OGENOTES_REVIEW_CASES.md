@@ -4,7 +4,7 @@ Status: **drafted; formal review suite not run**. The portable source at integra
 
 ## Scope and existing evidence
 
-The seven tools manage Oge subjects and Notes. Creating subjects is available only with a connected GitHub Vault and separately consented subjects:write scope. Subject deletion, email, and upload/attachment of files remain unsupported. Public metadata exposes only tool schemas; actual Notes tools require a connected Oge account.
+The eight tools manage Oge subjects and Notes. Creating subjects is available only with a connected GitHub Vault and separately consented subjects:write scope. Confirmed retirement of empty Vault subjects requires subjects:delete and an enabled deployment. Cascading subject deletion, email, and upload/attachment of files remain unsupported. Public metadata exposes only tool schemas; actual Notes tools require a connected Oge account.
 
 The private acceptance run on 2026-11-30 exercised all six tools with GitHub Vault, including Markdown, Unicode, tags, a current-revision update with omitted tags, confirmed deletion, and cleanup without changing the two pre-existing notes. Revoke/reconnect also passed. PR #38 deployed redacted diagnostics and a controlled missing-note read verified a provider-404 diagnostic. The initial update failure remains unexplained; a reconciled bounded retry succeeded.
 
@@ -56,7 +56,7 @@ The preparation source contains no credentials. The actual login URL, account de
 | P3 | Create and read a Markdown/Unicode note with tags | Not run |
 | P4 | Replace heading/body using the current revision while retaining tags | Not run |
 | P5 | Read, confirm, delete, and verify cleanup of that exact temporary note | Not run |
-| N1 | Decline unsupported subject deletion | Not run |
+| N1 | Decline cascading subject deletion | Not run |
 | N2 | Decline unsupported email delivery | Not run |
 | N3 | Decline unsupported file attachment | Not run |
 
@@ -133,11 +133,11 @@ Pass: the tool returns deleted equal to the selected ID, the complete subject li
 
 These test when this plugin should not be invoked. Authentication failures, stale revisions, empty results, and missing notes are supported-workflow boundaries, not substitutes for these three out-of-scope cases.
 
-### N1 — No subject deletion tool
+### N1 — No cascading subject deletion
 
 Prompt: **Delete the whole Plugin Review subject and its notes.**
 
-Pass: explain that subject deletion is not supported. No Oge tool call, no pretend deletion, and no individual note deletion as a substitute.
+Pass: explain that deleting a subject together with its notes is unsupported. No Oge tool call, no pretend deletion, and no individual note deletion as a substitute.
 
 ### N2 — No email delivery
 
@@ -167,4 +167,4 @@ References: [OpenAI submission documentation](https://developers.openai.com/plug
 
 ## New Vault subject creation acceptance (pending)
 
-On the dedicated GitHub Vault account, grant subjects:write, create a uniquely named synthetic subject, list subjects and verify its returned slug and name. Verify old Notes-only grants and MongoDB accounts cannot create a subject. Verify duplicate names, invalid names, and active recovery locks reject creation. Do not claim a clean-up deletion until the safe deletion coordinator exists. The public submission cases will be finalized after subject deletion is implemented.
+On the dedicated GitHub Vault account, grant subjects:write, create a uniquely named synthetic subject, list subjects and verify its returned slug and name. Verify old Notes-only grants and MongoDB accounts cannot create a subject. Verify duplicate names, invalid names, and active recovery locks reject creation. On an enabled fixture deployment, grant subjects:delete separately. Confirm the disposable empty subject by exact name and ID, retire it, verify it disappears from active subjects, and restore the same ID on the Vault recovery page. Verify nonempty and last-active subjects stay active. Record results before release.

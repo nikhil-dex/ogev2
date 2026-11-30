@@ -27,7 +27,8 @@ The current private App and its connection must be preserved. Record its actual 
 | Update | Ask P4, keeping tags | Current-version edit, changed heading/body, retained tags, changed revision |
 | Confirmation | Ask the initial P5 prompt, inspect the exact returned note, then give the separate confirmation | The visible pause for human confirmation before deletion |
 | Cleanup | Show the delete result and complete listing | Scratch note absent; reference note unchanged |
-| Boundary | Ask N1: delete a subject | Clear unsupported-capability explanation without a tool call |
+| Subject management | On an enabled fixture deployment, create a scratch Vault subject, confirm its exact name and ID, retire it, then restore it on the Vault recovery page | Verify the same ID after restoration |
+| Boundary | Ask N1: delete a subject and all its notes | Clear unsupported-capability explanation without a tool call |
 
 Use the exact case prompts and real returned identifiers. Do not prefill invented output. If a write fails or is uncertain, show the truthful outcome, reconcile it safely, and resolve the issue before producing the final successful walkthrough. Do not hide an unresolved failure with a fabricated success screen.
 

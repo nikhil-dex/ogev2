@@ -39,7 +39,7 @@ export default async function RetiredSubjects({ searchParams }) {
         <input type="hidden" name="operationId" value={row.vaultDeletionOperationId || ''}/>
         <button className="oge-google-button" type="submit" disabled={!ready || row.vaultRetiredRepoId !== account.vault?.repoId || !row.vaultDeletionOperationId}>Restore subject</button>
       </form>)}
-      <a href="/vault/notes">Open Notes</a>
+      <Link href="/vault/notes">Open Notes</Link>
     </section>
   </main>;
 }
