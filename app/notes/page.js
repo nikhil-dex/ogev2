@@ -1484,6 +1484,7 @@ export default function NotesPage({
         <Link className="oge-settings-secondary-link" href="/vault/study">Revision &amp; Study ↻</Link>
         <Link className="oge-settings-secondary-link" href="/vault/history">GitHub Note History ◷</Link>
         <Link className="oge-settings-secondary-link" href="/vault/backup">Backup &amp; Recovery ▣</Link>
+        <Link className="oge-settings-secondary-link" href="/vault/subjects/recovery">Restore retired subjects</Link>
       </nav>}
 
       <nav className="subject-nav" aria-label="Subjects">

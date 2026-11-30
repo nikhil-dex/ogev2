@@ -14,7 +14,7 @@ test('notes API authenticates every operation and scopes note queries to the ses
 test('subjects API scopes list, creation and deletion to the signed-in owner', async () => {
   const route = await readFile(new URL('../app/api/subjects/route.js', import.meta.url), 'utf8');
   assert.match(route, /await auth\(\)/);
-  assert.match(route, /find\(\{ ownerId \}\)/);
+  assert.match(route, /find\(\{ ownerId, vaultRetiredAt: \{ \$exists: false \} \}\)/);
   assert.match(route, /ownerId, slug/);
   assert.match(route, /deleteSubjectAtomically\(db, ownerId, slug, \{ sessionVersion \}\)/);
   const helper = await readFile(new URL('../lib/atomic-subject-deletion.js', import.meta.url), 'utf8');

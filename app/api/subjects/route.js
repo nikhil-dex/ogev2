@@ -20,7 +20,7 @@ export async function GET() {
   if (!ownerId) return json({ error: 'Sign in to view your subjects.' }, 401);
   try {
     const db = await getDatabase();
-    const subjects = await db.collection('subjects').find({ ownerId }).sort({ createdAt: 1 }).limit(1000).toArray();
+    const subjects = await db.collection('subjects').find({ ownerId, vaultRetiredAt: { $exists: false } }).sort({ createdAt: 1 }).limit(1000).toArray();
     return json(subjects.map(({ _id, slug, name, createdAt }) => ({ id: String(_id), slug, name, createdAt })));
   } catch (error) {
     console.error('GET /api/subjects failed:', error?.name);
@@ -82,6 +82,7 @@ export async function DELETE(request) {
     }
     const result = await deleteSubjectAtomically(db, ownerId, slug, { sessionVersion });
     if (result.status === 'not-found') return json({ error: 'Subject not found.' }, 404);
+    if (result.status === 'retired-subject') return json({ error: 'Restore the retired subject in Oge Vault first.' }, 409);
     if (result.status === 'last-subject') return json({ error: 'Keep at least one subject. Add another before deleting this one.' }, 400);
     return json({ deleted: slug });
   } catch (error) {
