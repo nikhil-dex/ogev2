@@ -4,10 +4,10 @@ import { OGE_NOTE_TOOLS, validatePluginArguments } from '../lib/oge-plugin-tools
 import { executeOgeNoteTool, pluginStorage } from '../lib/oge-plugin-notes.js';
 
 test('all tools declare scoped authorization and destructive actions', () => {
-  assert.equal(OGE_NOTE_TOOLS.length, 7);
+  assert.equal(OGE_NOTE_TOOLS.length, 8);
   for (const tool of OGE_NOTE_TOOLS) {
     assert.equal(tool.securitySchemes[0].type, 'oauth2');
-    assert.equal(tool.securitySchemes[0].scopes[0], tool.name === 'create_subject' ? 'subjects:write' : tool.annotations.readOnlyHint ? 'notes:read' : 'notes:write');
+    assert.equal(tool.securitySchemes[0].scopes[0], tool.name === 'delete_subject' ? 'subjects:delete' : tool.name === 'create_subject' ? 'subjects:write' : tool.annotations.readOnlyHint ? 'notes:read' : 'notes:write');
     assert.equal(tool.inputSchema.additionalProperties, false);
   }
   assert.equal(OGE_NOTE_TOOLS.find(t => t.name === 'delete_note').annotations.destructiveHint, true);
@@ -43,4 +43,16 @@ test('Vault subject creation has an independent write scope and bounded argument
   }
   const db = { collection() { throw Error('Unexpected database access'); } };
   await assert.rejects(executeOgeNoteTool(db, { scopes: ['notes:read', 'notes:write'] }, 'create_subject', { name: 'Review' }), /Authorization required/);
+});
+
+test('empty-subject deletion requires its own permission and exact confirmation', async () => {
+  const args = { subjectSlug: 'subject', name: 'Review', confirmed: true };
+  const tool = validatePluginArguments('delete_subject', args);
+  assert.equal(tool.annotations.destructiveHint, true);
+  assert.equal(tool.annotations.readOnlyHint, false);
+  assert.deepEqual(tool.securitySchemes[0].scopes, ['subjects:delete']);
+  for (const bad of [{ ...args, confirmed: false }, { subjectSlug: 'subject', confirmed: true }, { ...args, ownerId: 'other' }])
+    assert.throws(() => validatePluginArguments('delete_subject', bad));
+  await assert.rejects(executeOgeNoteTool({ collection() { throw Error('Unexpected database access'); } },
+    { scopes: ['notes:read', 'notes:write', 'subjects:write'] }, 'delete_subject', args), /Authorization required/);
 });

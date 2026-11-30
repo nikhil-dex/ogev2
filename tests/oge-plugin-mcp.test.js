@@ -16,7 +16,7 @@ test('MCP disabled by default; initialize and discovery reveal only static schem
   assert.equal(result.id, 0);
   assert.equal(result.result.protocolVersion, '2025-06-18');
   const tools = await (await call(request('tools/list'))).json();
-  assert.equal(tools.result.tools.length, 7);
+  assert.equal(tools.result.tools.length, 8);
   assert.ok(tools.result.tools.every(t => t.securitySchemes[0].type === 'oauth2'));
 });
 test('unauthorized calls and incorrect scopes cannot execute Notes tools', async () => {
@@ -331,4 +331,18 @@ test('existing Notes-write grants cannot create subjects', async () => {
   assert.equal(body.result.isError, true);
   assert.match(body.result._meta['mcp/www_authenticate'][0], /scope="subjects:write"/);
   assert.equal(executions, 0);
+});
+
+test('subject creation consent cannot authorize deletion', async () => {
+  let executed = false;
+  const response = await call(request('tools/call', { name: 'delete_subject', arguments: {
+    subjectSlug: 'subject', name: 'Review', confirmed: true,
+  } }, { Authorization: 'Bearer test' }), {
+    authenticate: async () => ({ scopes: ['notes:read', 'notes:write', 'subjects:write'] }),
+    execute: async () => { executed = true; },
+  });
+  const body = await response.json();
+  assert.equal(body.result.isError, true);
+  assert.match(body.result._meta['mcp/www_authenticate'][0], /scope="subjects:delete"/);
+  assert.equal(executed, false);
 });
