@@ -46,11 +46,12 @@ if (disabled) {
   assert.equal(auth.token_endpoint, origin.origin + '/api/chatgpt/token');
   assert.ok(auth.code_challenge_methods_supported.includes('S256'));
   assert.ok(auth.authorization_response_iss_parameter_supported);
+  assert.ok(auth.scopes_supported.includes('subjects:write'));
   assert.equal(init.result.serverInfo.name, 'oge-notes');
   const discovered = await rpc('tools/list');
   assert.equal(discovered.status, 200);
   const tools = (await discovered.json()).result.tools;
-  assert.deepEqual(tools.map(t => t.name).sort(), ['list_subjects','list_notes','get_note','create_note','update_note','delete_note'].sort());
+  assert.deepEqual(tools.map(t => t.name).sort(), ['list_subjects','list_notes','get_note','create_note','update_note','delete_note','create_subject'].sort());
   assert.ok(tools.every(t => t.securitySchemes.some(s => s.type === 'oauth2')));
   const unlinked = await rpc('tools/call', { name: 'list_subjects', arguments: {} });
   assert.equal(unlinked.status, 200);
@@ -70,6 +71,6 @@ if (disabled) {
   assert.equal(denied.isError, true);
   assert.equal(denied.structuredContent, undefined);
   assert.ok(denied._meta['mcp/www_authenticate'][0].includes('invalid_token'));
-  console.log('PASS: OAuth discovery, MCP handshake, six schemas, anonymous linking, invalid-Origin rejection and invalid-token denial.');
+  console.log('PASS: OAuth discovery, MCP handshake, seven schemas, anonymous linking, invalid-Origin rejection and invalid-token denial.');
   console.log('This anonymous probe does not verify live authorization, note writes or host confirmation.');
 }

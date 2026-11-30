@@ -152,3 +152,16 @@ test('login resume allows only internal authorization routes', () => {
   assert.equal(loginReturn('/extension/authorize?state=test'), '/extension/authorize?state=test');
   for (const url of ['//evil.example', 'https://evil.example', '/chatgpt/authorize/else?x=1', '/chatgpt/authorize?x=1#fragment']) assert.equal(loginReturn(url), '/');
 });
+
+test('subject creation requires explicitly requested separate consent', async () => {
+  const params = authorization();
+  params.set('scope', 'notes:read notes:write subjects:write');
+  const request = parseAuthorization(params, config);
+  assert.ok(request.scopes.includes('subjects:write'));
+  const { db, user } = database();
+  const code = await issuePluginCode(db, user.googleSub, sessionVersion, request, now);
+  const token = await exchangePluginCode(db, exchange(code), config, now);
+  assert.deepEqual((await authenticatePluginToken(db, 'Bearer ' + token.access_token, config, now)).scopes, request.scopes);
+  assert.ok(authorizationMetadata(config).scopes_supported.includes('subjects:write'));
+  assert.ok(resourceMetadata(config).scopes_supported.includes('subjects:write'));
+});

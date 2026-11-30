@@ -1515,3 +1515,31 @@ test('ChatGPT plugin Vault write excludes imports and releases owner fences afte
     assert.equal(await withVaultOwnerImportExclusive(db, ctx.scope, async () => 'available'), 'available');
   });
 });
+
+test('ChatGPT subject creation is Vault-only, scoped, normalized, and fenced', realDatabase, async () => {
+  await isolatedDatabase(async (db) => {
+    const ctx = await guardedPluginVault(db);
+    const token = await connectPlugin(db, ctx.ownerId, epochA, ['notes:read', 'subjects:write']);
+    const options = {
+      env: { OGE_VAULT_MAIN_PREVIEW: 'true', OGE_VAULT_HYBRID_DRAFT_PREVIEW: 'true' },
+      createVaultClient: async (_db, credential, flags) => {
+        assert.equal(credential.ownerId, ctx.ownerId);
+        assert.equal(flags.readOnly, true);
+        return ctx.f.client;
+      },
+    };
+    const call = pluginCaller(db, token, options);
+    const created = await call('create_subject', { name: '  Plugin   Review  ' });
+    assert.equal(created.result?.name, 'Plugin Review');
+    assert.ok(created.result?.slug);
+    const row = await db.collection('subjects').findOne({ ownerId: ctx.ownerId, slug: created.result.slug });
+    assert.equal(row?.name, 'Plugin Review');
+    assert.equal((await db.collection('notes').countDocuments({ ownerId: ctx.ownerId })), 0);
+    assert.match((await call('create_subject', { name: 'Plugin Review' })).error, /already exists/);
+    await db.collection('users').updateOne({ googleSub: ctx.ownerId }, { $set: { vaultImportLock: { state: 'acquired' } } });
+    assert.match((await call('create_subject', { name: 'Blocked' })).error, /import or recovery/);
+    await db.collection('users').updateOne({ googleSub: ctx.ownerId }, { $unset: { vaultImportLock: '' }, $set: { notesStorage: 'mongodb' } });
+    assert.match((await call('create_subject', { name: 'Mongo forbidden' })).error, /only with a connected GitHub Vault/);
+    assert.equal(await db.collection('subjects').countDocuments({ ownerId: ctx.ownerId }), 2);
+  });
+});
