@@ -3,6 +3,7 @@
 import { auth } from '../../auth.js';
 import { getDatabase } from '../../lib/mongodb.js';
 import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
 import { ownerMutationFilter } from '../../lib/active-owner-mutation.js';
 import { validateHomeModules } from '../../lib/home-modules.js';
 
@@ -17,5 +18,6 @@ export async function saveHomeModules(formData) {
     { $set: { homeModules: modules, updatedAt: new Date() } },
   );
   if (result.matchedCount !== 1) redirect('/register');
+  revalidatePath('/vault/notes');
   redirect('/settings#homepage-modules');
 }

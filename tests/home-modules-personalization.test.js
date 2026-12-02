@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
   HOME_MODULES, DEFAULT_HOME_MODULES, parseHomeModules,
-  validateHomeModules, homeModuleVisible, homeModuleIdForHref,
+  validateHomeModules, homeModuleVisible, homeModuleIdForHref, visibleVaultNotesTools,
 } from '../lib/home-modules.js';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
@@ -76,4 +76,17 @@ test('module preferences come before storage; the storage submit is the only Git
   assert.match(wizard, /if \(!storage\)/);
   assert.match(action, /homeModules: selectedModules, optionalFeatures: selectedFeatures, onboardingComplete: true/);
   assert.ok(action.indexOf('homeModules: selectedModules') < action.indexOf("redirect('/vault?setup=onboarding')"));
+});
+
+
+test('Vault Notes tools respect explicitly saved module preferences', () => {
+  const hrefs = value => visibleVaultNotesTools(value).map(tool => tool.href);
+  assert.deepEqual(hrefs(undefined), [
+    '/vault/study', '/vault/history', '/vault/backup', '/vault/subjects/recovery',
+  ]);
+  assert.deepEqual(hrefs(['revision']), ['/vault/study']);
+  assert.deepEqual(hrefs(['history']), ['/vault/history']);
+  assert.deepEqual(hrefs(['backup']), ['/vault/backup', '/vault/subjects/recovery']);
+  assert.deepEqual(hrefs(['notes']), []);
+  assert.deepEqual(hrefs([]), []);
 });
