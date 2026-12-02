@@ -47,7 +47,7 @@ function savedLabel(value) {
 
 export default function NotesPage({
   notesApi = '/api/notes', vaultMode = false, hybridDrafts = false,
-  vaultOwnerId = '', vaultRepoId = null,
+  vaultOwnerId = '', vaultRepoId = null, vaultTools = [],
 }) {
   const [subjects, setSubjects] = useState([]);
   const [notes, setNotes] = useState([]);
@@ -1583,14 +1583,11 @@ export default function NotesPage({
         </div>
         <div className="intro-actions">
           <button className="add-button" type="button" onClick={() => openNewNote()}><span>＋</span> Add a note</button>
-          {vaultMode && (
+          {vaultMode && vaultTools.length > 0 && (
             <details className="notes-tools note-share-wrap">
               <summary className="note-share-button">Notes tools</summary>
               <nav className="note-share-menu" aria-label="Notes tools">
-                <Link href="/vault/study">Revision &amp; Study</Link>
-                <Link href="/vault/history">Note history</Link>
-                <Link href="/vault/backup">Backup &amp; Recovery</Link>
-                <Link href="/vault/subjects/recovery">Restore retired subjects</Link>
+                {vaultTools.map(({ href, label }) => <Link key={href} href={href}>{label}</Link>)}
               </nav>
             </details>
           )}
