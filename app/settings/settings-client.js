@@ -26,7 +26,7 @@ function readLocal(key, fallback) {
   try { return localStorage.getItem(key) || fallback; } catch { return fallback; }
 }
 
-export default function SettingsClient({ accountDeletionEnabled = false, githubVaultSelected = false, preferences = null, storage = null }) {
+export default function SettingsClient({ accountDeletionEnabled = false, githubVaultSelected = false, vaultConnected = false, preferences = null, storage = null }) {
   const [subjects, setSubjects] = useState([]);
   const [subjectName, setSubjectName] = useState('');
   const [subjectLoading, setSubjectLoading] = useState(true);
@@ -122,13 +122,21 @@ export default function SettingsClient({ accountDeletionEnabled = false, githubV
       setSubjectMessage('Keep at least one subject in your workspace. Add another before deleting this one.');
       return;
     }
-    if (!window.confirm('Delete "' + subject.name + '" and all notes inside it? This cannot be undone.')) return;
+    const warning = vaultConnected
+      ? 'Retire "' + subject.name + '"? Only empty Vault subjects can be retired. You can restore the subject from Subject Recovery.'
+      : 'Delete "' + subject.name + '" and all notes inside it? This cannot be undone.';
+    if (!window.confirm(warning)) return;
     setDeleting(subject.slug);
     setSubjectMessage('');
     try {
-      await responseJson(await sessionFetch('/api/subjects?slug=' + encodeURIComponent(subject.slug), { method: 'DELETE' }));
+      const endpoint = vaultConnected ? '/api/vault/subjects/retire' : '/api/subjects';
+      const result = await responseJson(await sessionFetch(endpoint + '?slug=' + encodeURIComponent(subject.slug), {
+        method: 'DELETE',
+        ...(vaultConnected ? { headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: subject.name, confirmed: true }) } : {}),
+      }));
       setSubjects((current) => current.filter((item) => item.slug !== subject.slug));
-      setSubjectMessage('Subject and its notes deleted.');
+      setSubjectMessage(result.recoverable ? 'Subject retired. You can restore it from Subject Recovery.' : 'Subject and its notes deleted.');
     } catch (error) { setSubjectMessage(error.message); }
     finally { setDeleting(''); }
   }
@@ -254,7 +262,7 @@ export default function SettingsClient({ accountDeletionEnabled = false, githubV
               <span className="oge-settings-subject-icon" aria-hidden="true">▤</span>
               <div className="oge-settings-subject-copy"><strong>{subject.name}</strong><span>Study notes and revisions</span></div>
               <a href={'/notes?subject=' + encodeURIComponent(subject.slug)} className="oge-settings-open">Open <span aria-hidden="true">↗</span></a>
-              <button type="button" className="oge-settings-delete" onClick={() => removeSubject(subject)} disabled={Boolean(deleting)}>{deleting === subject.slug ? 'Deleting…' : 'Delete'}</button>
+              <button type="button" className="oge-settings-delete" onClick={() => removeSubject(subject)} disabled={Boolean(deleting)}>{deleting === subject.slug ? (vaultConnected ? 'Retiring…' : 'Deleting…') : (vaultConnected ? 'Retire' : 'Delete')}</button>
             </article>
           )) : <p className="oge-settings-note">No subjects yet. Add one to start organizing your notes.</p>}
         </div>

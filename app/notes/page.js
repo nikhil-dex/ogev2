@@ -22,6 +22,7 @@ import GeminiNoteReview from '../components/gemini-note-review.js';
 import { geminiDraftSnapshot, isGeminiSuggestionCurrent } from '../../lib/oge-gemini-review.js';
 import ThemeToggle from '../components/theme-toggle';
 import { loadVaultSearchPages } from '../../lib/oge-vault-search-pages.js';
+import { NOTES_PER_PAGE, notesLibraryPage } from '../../lib/oge-notes-pagination.js';
 import { vaultReadCacheKey, saveVaultReadCache, readVaultReadCache } from '../../lib/oge-vault-read-cache.js';
 import { noteEditorFeedback, noteBodyMetrics } from '../../lib/oge-notes-editor-feedback.js';
 import { vaultSaveFailureMessage } from '../../lib/oge-vault-save-feedback.js';
@@ -51,6 +52,7 @@ export default function NotesPage({
   const [subjects, setSubjects] = useState([]);
   const [notes, setNotes] = useState([]);
   const [nextNotesCursor, setNextNotesCursor] = useState(null);
+  const [pagination, setPagination] = useState({ scope: '', index: 0, order: [] });
   const [totalVaultNotes, setTotalVaultNotes] = useState(null);
   const [loadingMoreNotes, setLoadingMoreNotes] = useState(false);
   const [searchScanBusy, setSearchScanBusy] = useState(false);
@@ -272,6 +274,11 @@ export default function NotesPage({
   const notesListPath = vaultMode ? notesApi + '?paged=true&limit=20' : notesApi;
   const load = useCallback(async (preferredSubject = '', initialVisit = false) => {
     const epoch = ++listReadEpoch.current;
+    const selectSubject = (available, current, linkedSubject) => {
+      const requestedSubject = new URLSearchParams(window.location.search).get('subject');
+      return [preferredSubject, linkedSubject, requestedSubject, current].find(slug =>
+        available.some(subject => subject.slug === slug)) || available[0]?.slug || '';
+    };
     expandedLibrary.current = false;
     setHydratingRecent(false);
     // A saved change or Refresh invalidates previous GitHub page cursors.
@@ -320,7 +327,7 @@ export default function NotesPage({
         setOfflineReadOnly(vaultMode && !navigator.onLine);
         setNextNotesCursor(vaultMode ? response.nextCursor || null : null);
         setTotalVaultNotes(vaultMode ? response.total : null);
-        setActiveSubject(current => subjectList.some(subject => subject.slug === current) ? current : subjectList[0]?.slug || '');
+        setActiveSubject(current => selectSubject(subjectList, current));
         setLoading(false);
       }
       const recentResults = await Promise.allSettled(missingRecentIds.map(async id =>
@@ -331,7 +338,6 @@ export default function NotesPage({
         .map((result) => result.value);
       const loadedNotes = vaultMode
         ? mergeRecentVaultNotes(noteList, recentNotes) : noteList;
-      const defaultSubject = subjectList[0]?.slug || '';
       setSubjects(subjectList);
       setNotes(loadedNotes);
       setOfflineReadOnly(vaultMode && !navigator.onLine);
@@ -345,7 +351,7 @@ export default function NotesPage({
       setNextNotesCursor(vaultMode ? response.nextCursor || null : null);
       setTotalVaultNotes(vaultMode ? response.total : null);
       const direct = findLinkedVaultNote(linkId, loadedNotes);
-      setActiveSubject((current) => preferredSubject || direct?.subjectSlug || (subjectList.some(subject => subject.slug === current) ? current : defaultSubject));
+      setActiveSubject(current => selectSubject(subjectList, current, direct?.subjectSlug));
       if (direct && openedDeepLinkRef.current !== direct.id) {
         // The link must open the Note itself, not just switch to its
         // subject or show its card in the library.
@@ -371,7 +377,7 @@ export default function NotesPage({
       if (cached) {
         setSubjects(cached.subjects);
         setNotes(cached.notes);
-        setActiveSubject((current) => preferredSubject || (cached.subjects.some(subject => subject.slug === current) ? current : cached.subjects[0]?.slug || ''));
+        setActiveSubject(current => selectSubject(cached.subjects, current));
         setNextNotesCursor(null);
         setTotalVaultNotes(null);
         setOfflineReadOnly(true);
@@ -447,34 +453,41 @@ export default function NotesPage({
     }
   }
 
-  async function scanRemainingVaultNotes({ subjectOnly = false } = {}) {
+  async function scanRemainingVaultNotes({ subjectOnly = false, pageTarget } = {}) {
     // On a UUID-sorted first page, a subject may look empty even though
     // its Notes exist on later GitHub pages. Let users discover them
     // without having to guess a heading to search for.
-    if (!vaultMode || (!subjectOnly && !query.trim()) ||
+    if (!vaultMode || (pageTarget === undefined && !subjectOnly && !query.trim()) ||
         (subjectOnly && !activeSubject) || !nextNotesCursor || loading ||
         loadingMoreNotes || searchScanBusy || saving || noteDialog) return;
     listReadEpoch.current++;
     expandedLibrary.current = true;
     const targetSubject = subjectOnly ? activeSubject : null;
     let foundSubjectNote = false;
+    const matchingIds = new Set(visibleNotes.map(note => note.id));
+    const enoughForPage = () => pageTarget !== undefined && matchingIds.size >= pageTarget;
     const controller = new AbortController();
     searchScanRef.current = controller;
     setSearchScanBusy(true);
-    setSearchScanStatus(subjectOnly
+    setSearchScanStatus(pageTarget !== undefined ? 'Looking for more matching notes…' : subjectOnly
       ? 'Finding older GitHub Notes for this subject…'
       : 'Searching additional GitHub Notes…');
     setError('');
     try {
       const result = await loadVaultSearchPages({
         cursor: nextNotesCursor,
-        shouldStop: () => controller.signal.aborted || foundSubjectNote,
+        shouldStop: () => controller.signal.aborted || foundSubjectNote || enoughForPage(),
         fetchPage: async (cursor) => responseJson(await sessionFetch(
           notesApi + '?paged=true&limit=25&cursor=' + encodeURIComponent(cursor),
           { cache: 'no-store', signal: controller.signal },
         )),
         onPage: (incoming, page) => {
           if (controller.signal.aborted) return;
+          if (pageTarget !== undefined) {
+            for (const note of incoming) {
+              if (matchesLibraryFilters(note)) matchingIds.add(note.id);
+            }
+          }
           if (targetSubject)
             foundSubjectNote = incoming.some((note) => note.subjectSlug === targetSubject);
           setNotes((existing) => {
@@ -486,6 +499,12 @@ export default function NotesPage({
         },
       });
       if (searchScanRef.current !== controller) return;
+      if (pageTarget !== undefined) {
+        setSearchScanStatus(enoughForPage() ? '' : result.complete
+          ? 'All matching notes are loaded.'
+          : 'Select Next to continue looking for matching notes.');
+        return matchingIds.size;
+      }
       setSearchScanStatus(foundSubjectNote
         ? 'Found older Notes for this subject. Load more if you need the rest.'
         : result.stopped
@@ -528,20 +547,28 @@ export default function NotesPage({
     } catch { /* Offline cache remains optional. */ }
   }, [vaultMode, vaultOwnerId, vaultRepoId, readerNote, subjects, notes]);
 
+  useEffect(() => {
+    if (loading || !subjects.some(subject => subject.slug === activeSubject)) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('subject') === activeSubject) return;
+    url.searchParams.set('subject', activeSubject);
+    window.history.replaceState(window.history.state, '', url);
+  }, [activeSubject, loading, subjects]);
+
   const availableTags = useMemo(
     () => [...new Set(notes.flatMap((note) => Array.isArray(note.tags) ? note.tags : []))].sort(),
     [notes],
   );
 
-  const visibleNotes = useMemo(() => {
+  function matchesLibraryFilters(note) {
     const needle = query.trim().toLocaleLowerCase();
-    return notes
-      .filter((note) => globalSearch || !activeSubject || note.subjectSlug === activeSubject)
-      .filter((note) => globalSearch || !currentPlaylistFilter || currentPlaylistFilter.noteIds.includes(String(note.id)))
-      .filter((note) => !needle || (note.heading + ' ' + note.answer + ' ' + (note.tags || []).join(' ')).toLocaleLowerCase().includes(needle))
-      .filter((note) => !favoritesOnly || note.favorite)
-      .filter((note) => !pinnedOnly || note.pinned)
-      .filter((note) => !selectedTag || (note.tags || []).includes(selectedTag))
+    return (globalSearch || !activeSubject || note.subjectSlug === activeSubject) &&
+      (globalSearch || !currentPlaylistFilter || currentPlaylistFilter.noteIds.includes(String(note.id))) &&
+      (!needle || (note.heading + ' ' + note.answer + ' ' + (note.tags || []).join(' ')).toLocaleLowerCase().includes(needle)) &&
+      (!favoritesOnly || note.favorite) && (!pinnedOnly || note.pinned) &&
+      (!selectedTag || (note.tags || []).includes(selectedTag));
+  }
+  const visibleNotes = notes.filter(matchesLibraryFilters)
       .sort((a, b) => {
         if (Boolean(a.pinned) !== Boolean(b.pinned)) return Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
         if (sortOrder === 'oldest') return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
@@ -549,7 +576,33 @@ export default function NotesPage({
         if (sortOrder === 'title-desc') return b.heading.localeCompare(a.heading);
         return new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0);
       });
-  }, [notes, activeSubject, query, globalSearch, favoritesOnly, pinnedOnly, selectedTag, sortOrder, currentPlaylistFilter]);
+  const paginationScope = JSON.stringify([activeSubject, query, globalSearch, favoritesOnly,
+    pinnedOnly, selectedTag, sortOrder, currentPlaylistFilter?.noteIds]);
+  const libraryPage = pagination.scope === paginationScope
+    ? pagination : { scope: paginationScope, index: 0, order: [] };
+  const { orderedNotes, pageCount, pageIndex, pageOffset, pageNotes } =
+    notesLibraryPage(visibleNotes, libraryPage);
+  const canScanNext = vaultMode && Boolean(nextNotesCursor);
+  const pageBusy = loading || loadingMoreNotes || searchScanBusy || saving || noteDialog;
+
+  async function nextLibraryPage() {
+    if (pageBusy) return;
+    if (pageIndex + 1 < pageCount) {
+      setPagination({ ...libraryPage, index: pageIndex + 1 });
+      return;
+    }
+    if (!canScanNext) return;
+    const nextOffset = pageOffset + NOTES_PER_PAGE;
+    const previousPage = { ...libraryPage, index: pageIndex,
+      order: orderedNotes.map(note => note.id) };
+    setPagination(previousPage);
+    const count = await scanRemainingVaultNotes({ pageTarget: nextOffset + 1 });
+    if (pageNotes.length === NOTES_PER_PAGE && count > nextOffset) {
+      setPagination(current => current === previousPage
+        ? { ...current, index: pageIndex + 1 } : current);
+    }
+  }
+
   const readerSequence = readerSequenceForNote(readerNote, visibleNotes, notes, sortOrder);
   const readerIndex = readerNote ? readerSequence.findIndex((note) => note.id === readerNote.id) : -1;
   const readerLinks = linkScan?.complete && linkScan.noteId === readerNote?.id
@@ -1493,7 +1546,19 @@ export default function NotesPage({
             <button
               type="button"
               className={subject.slug === activeSubject ? 'subject-tab active' : 'subject-tab'}
-              onClick={() => { setActiveSubject(subject.slug); setGlobalSearch(false); setQuery(''); setSelectedTag(''); setError(''); }}
+              onClick={() => {
+                const url = new URL(window.location.href);
+                url.searchParams.delete('note');
+                url.searchParams.set('subject', subject.slug);
+                window.history.replaceState(window.history.state, '', url);
+                setActiveSubject(subject.slug);
+                setPagination({ scope: '', index: 0, order: [] });
+                setGlobalSearch(false);
+                setQuery('');
+                setSelectedTag('');
+                setError('');
+              }}
+              aria-pressed={subject.slug === activeSubject}
             >
               {subject.name}
             </button>
@@ -1564,10 +1629,10 @@ export default function NotesPage({
         {error && !noteDialog && <p className="page-error" role="alert">{error}</p>}
         {message && !noteDialog && <p className="form-success" role="status">{message}</p>}
         {loading ? <LoadingScreen label="Loading your notes…"/>
-          : visibleNotes.length ? <div className="notes-grid">{visibleNotes.map((note, index) => (
+          : pageNotes.length ? <div className="notes-grid">{pageNotes.map((note, index) => (
             <article className="note-card" key={note.id}>
               <button type="button" className="card-open" onClick={() => { listReadEpoch.current++; setReaderNote(note); }} aria-label={`Open note: ${note.heading}`}>
-                <span className="card-top"><span className="note-index">NO. {String(index + 1).padStart(2, '0')}</span><span className="note-badges">{note.pinned && <span title="Pinned">📌</span>}{note.favorite && <span title="Favorite">★</span>}</span></span>
+                <span className="card-top"><span className="note-index">NO. {String(pageOffset + index + 1).padStart(2, '0')}</span><span className="note-badges">{note.pinned && <span title="Pinned">📌</span>}{note.favorite && <span title="Favorite">★</span>}</span></span>
                 <span className="note-title">{note.heading}</span>
                 <span className="note-preview">{note.answer}</span>
                 {vaultMode && pendingCameraCount(note.answer) > 0 && <span className="oge-camera-pending">{pendingCameraCount(note.answer)} image(s) pending</span>}
@@ -1605,6 +1670,16 @@ export default function NotesPage({
               <button className="add-button" type="button" onClick={() => openNewNote()}>
                 <span>＋</span> {activeSubject ? 'Add a note' : 'Create a subject to add notes'}
               </button></div>}
+        {!loading && (pageCount > 1 || (canScanNext && pageNotes.length > 0)) && (
+          <nav className="oge-vault-notes-pagination" aria-label="Notes pages">
+            <button type="button" className="add-button" disabled={pageIndex === 0 || pageBusy}
+              onClick={() => setPagination({ ...libraryPage, index: pageIndex - 1 })}>Previous</button>
+            <p aria-live="polite">Page {pageIndex + 1}{!canScanNext && ` of ${pageCount}`}</p>
+            <button type="button" className="add-button"
+              disabled={pageBusy || (pageIndex + 1 >= pageCount && !canScanNext)}
+              onClick={() => void nextLibraryPage()}>Next</button>
+          </nav>
+        )}
         {vaultMode && <div className="oge-vault-notes-pagination">
           <p role="status">{notes.length} of {totalVaultNotes ?? notes.length} notes loaded</p>
           {nextNotesCursor && <button type="button" className="add-button" onClick={() => void loadMoreVaultNotes()}
