@@ -40,7 +40,8 @@ function fixture({ plan = { ready: true, advisoryOnly: true, snapshot: base,
   } };
   const client = { branch: 'main', async call(path, options = {}) {
     calls.push({ path, options });
-    if (path === '/git/ref/heads/main') {
+    if (path === '/git/ref/heads/main' || path === '/git/refs/heads/main') {
+      assert.equal(path, options.method === 'PATCH' ? '/git/refs/heads/main' : '/git/ref/heads/main');
       if (options.method === 'PATCH') {
         if (patch === 'conflict') {
           const err = Error('branch conflict'); err.name = 'VaultGitHubError'; err.status = 409;
@@ -104,6 +105,20 @@ test('executor commits all subject deletions atomically, records intent and keep
   assert.equal(subject.vaultDeletionState, 'locked');
   assert.equal(calls.filter((entry) => entry.options.method === 'PATCH').length, 1);
   assert.equal(calls.some((entry) => entry.path.includes('/contents/')), false);
+});
+
+test('a scoped web deletion journal authorizes exactly one GitHub commit', async () => {
+  const { db, client, calls, job, plan } = fixture();
+  job.purpose = 'web-subject-deletion';
+  client.vault = { repoId: scope.repoId };
+  client.readOnly = true;
+  await assert.rejects(executeLockedVaultSubjectGitHubDeletion(
+    db, client, scope, operationId, { env: {}, planner: plan }), /vault-destructive-delete-disabled/);
+  client.readOnly = false;
+  const result = await executeLockedVaultSubjectGitHubDeletion(
+    db, client, scope, operationId, { env: {}, planner: plan });
+  assert.equal(result.deletedFileCount, 1);
+  assert.equal(calls.filter(item => item.options.method === 'PATCH').length, 1);
 });
 
 test('stale GitHub head and stale file blob reject without creating a commit', async () => {

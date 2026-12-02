@@ -24,13 +24,12 @@ test('non-vault subject deletion retains transactional legacy implementation', a
   assert.match(legacy, /db\.collection\('notes'\)\.deleteMany/);
 });
 
-test('Settings retires only an explicitly confirmed Vault subject with a read-only client', async () => {
+test('Settings deletes an explicitly confirmed Vault subject through its separate coordinator', async () => {
   const route = await readFile(new URL('../app/api/vault/subjects/retire/route.js', import.meta.url), 'utf8');
   const settings = await readFile(new URL('../app/settings/settings-client.js', import.meta.url), 'utf8');
-  assert.match(route, /OGE_VAULT_EMPTY_SUBJECT_RETIRE_INTERNAL !== 'true'/);
   assert.match(route, /data\?\.confirmed !== true/);
-  assert.match(route, /getVaultNoteClient\(db, [^\n]+ \{ readOnly: true \}\)/);
-  assert.match(route, /await retireEmptyVaultSubject\(/);
+  assert.match(route, /getVaultNoteClient\(db, \{ ownerId, sessionVersion \}\)/);
+  assert.match(route, /await deleteVaultSubject\(/);
   assert.doesNotMatch(route, /deleteSubjectAtomically|deleteVaultNote/);
   assert.match(settings, /vaultConnected \? '\/api\/vault\/subjects\/retire' : '\/api\/subjects'/);
 });
