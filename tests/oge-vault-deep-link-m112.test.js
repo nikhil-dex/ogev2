@@ -54,7 +54,9 @@ test('M112 open-once semantics prevent Save reload from re-opening a reader', ()
 test('M112 actual Notes page opens the reader, selects subject, and reports unavailable links', async () => {
   const src = await readFile(new URL('../app/notes/page.js', import.meta.url), 'utf8');
   assert.match(src, /findLinkedVaultNote\(linkId, loadedNotes\)/);
-  assert.match(src, /setActiveSubject\(\(current\) => preferredSubject \|\| direct\?\.subjectSlug/);
+  assert.match(src, /setActiveSubject\(current => selectSubject\(subjectList, current, direct\?\.subjectSlug\)\)/);
+  assert.match(src, /\[preferredSubject, linkedSubject, requestedSubject, current\]/);
+  assert.match(src, /searchParams\.set\('subject', subject\.slug\)/);
   assert.match(src, /openedDeepLinkRef\.current !== direct\.id/);
   assert.match(src, /setReaderNote\(direct\)/);
   assert.match(src, /setShareMenuOpen\(false\)/);

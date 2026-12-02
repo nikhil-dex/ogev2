@@ -103,7 +103,7 @@ test('M115 search for a subject remains bounded to twelve pages per click', asyn
 
 test('M115 UI offers a subject-specific search only when it really has unloaded GitHub pages', async () => {
   const ui = await readFile(new URL('../app/notes/page.js', import.meta.url), 'utf8');
-  assert.match(ui, /async function scanRemainingVaultNotes\(\{ subjectOnly = false \} = \{\}\)/);
+  assert.match(ui, /async function scanRemainingVaultNotes\(\{ subjectOnly = false, pageTarget \} = \{\}\)/);
   assert.match(ui, /const targetSubject = subjectOnly \? activeSubject : null/);
   assert.match(ui, /foundSubjectNote = incoming\.some\(\(note\) => note\.subjectSlug === targetSubject\)/);
   assert.match(ui, /shouldStop: \(\) => controller\.signal\.aborted \|\| foundSubjectNote/);

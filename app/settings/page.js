@@ -70,6 +70,7 @@ export default async function SettingsPage() {
           <SettingsClient
             accountDeletionEnabled={process.env.OGE_ACCOUNT_DELETION_ENABLED === 'true'}
             githubVaultSelected={user.notesStorage === 'github'}
+            vaultConnected={vaultConnected}
             preferences={<>
           <section className="oge-settings-card" id="homepage-modules" aria-labelledby="homepage-modules-heading">
             <div className="oge-settings-card-heading">
