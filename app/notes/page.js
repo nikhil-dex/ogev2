@@ -1533,12 +1533,6 @@ export default function NotesPage({
       <SiteNavbar notesHref={vaultMode ? '/vault/notes' : '/notes'} showFiles={vaultMode} actions={<ThemeToggle />} />
       {vaultMode && <VaultOfflineQueue ownerId={vaultOwnerId} repoId={vaultRepoId}
         notesApi={notesApi} onSynced={() => { invalidateSessionCache(notesApi); return load(activeSubject); }} />}
-      {vaultMode && <nav aria-label="GitHub Vault study tools" className="oge-settings-data-actions">
-        <Link className="oge-settings-secondary-link" href="/vault/study">Revision &amp; Study ↻</Link>
-        <Link className="oge-settings-secondary-link" href="/vault/history">GitHub Note History ◷</Link>
-        <Link className="oge-settings-secondary-link" href="/vault/backup">Backup &amp; Recovery ▣</Link>
-        <Link className="oge-settings-secondary-link" href="/vault/subjects/recovery">Restore retired subjects</Link>
-      </nav>}
 
       <nav className="subject-nav" aria-label="Subjects">
         {subjects.map((subject) => (
@@ -1589,6 +1583,17 @@ export default function NotesPage({
         </div>
         <div className="intro-actions">
           <button className="add-button" type="button" onClick={() => openNewNote()}><span>＋</span> Add a note</button>
+          {vaultMode && (
+            <details className="notes-tools note-share-wrap">
+              <summary className="note-share-button">Notes tools</summary>
+              <nav className="note-share-menu" aria-label="Notes tools">
+                <Link href="/vault/study">Revision &amp; Study</Link>
+                <Link href="/vault/history">Note history</Link>
+                <Link href="/vault/backup">Backup &amp; Recovery</Link>
+                <Link href="/vault/subjects/recovery">Restore retired subjects</Link>
+              </nav>
+            </details>
+          )}
         </div>
       </section>
 
@@ -1671,22 +1676,31 @@ export default function NotesPage({
                 <span>＋</span> {activeSubject ? 'Add a note' : 'Create a subject to add notes'}
               </button></div>}
         {!loading && (pageCount > 1 || (canScanNext && pageNotes.length > 0)) && (
-          <nav className="oge-vault-notes-pagination" aria-label="Notes pages">
-            <button type="button" className="add-button" disabled={pageIndex === 0 || pageBusy}
-              onClick={() => setPagination({ ...libraryPage, index: pageIndex - 1 })}>Previous</button>
-            <p aria-live="polite">Page {pageIndex + 1}{!canScanNext && ` of ${pageCount}`}</p>
-            <button type="button" className="add-button"
-              disabled={pageBusy || (pageIndex + 1 >= pageCount && !canScanNext)}
-              onClick={() => void nextLibraryPage()}>Next</button>
+          <nav className="pagination" aria-label="Notes pages">
+            <p className="pagination-summary">
+              {pageOffset + 1}–{pageOffset + pageNotes.length} of {orderedNotes.length}
+              {canScanNext ? ' loaded' : ''} notes
+            </p>
+            <div className="pagination-actions">
+              <button type="button" disabled={pageIndex === 0 || pageBusy}
+                onClick={() => setPagination({ ...libraryPage, index: pageIndex - 1 })}>Previous</button>
+              <span aria-live="polite">Page {pageIndex + 1}{!canScanNext && ` of ${pageCount}`}</span>
+              <button type="button"
+                disabled={pageBusy || (pageIndex + 1 >= pageCount && !canScanNext)}
+                onClick={() => void nextLibraryPage()}>Next</button>
+            </div>
           </nav>
         )}
-        {vaultMode && <div className="oge-vault-notes-pagination">
-          <p role="status">{notes.length} of {totalVaultNotes ?? notes.length} notes loaded</p>
-          {nextNotesCursor && <button type="button" className="add-button" onClick={() => void loadMoreVaultNotes()}
-            disabled={loadingMoreNotes || searchScanBusy || saving || noteDialog}>
-            {loadingMoreNotes ? 'Loading…' : 'Load more notes'}
-          </button>}
-        </div>}
+        {!loading && canScanNext && !pageNotes.length && (
+          <div className="pagination">
+            <p className="pagination-summary">{notes.length} of {totalVaultNotes ?? notes.length} notes loaded</p>
+            <div className="pagination-actions">
+              <button type="button" onClick={() => void loadMoreVaultNotes()} disabled={pageBusy}>
+                {loadingMoreNotes ? 'Loading…' : 'Load more notes'}
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       <footer><span>Built for learning, one note at a time.</span><span>PRIVATE · SUBJECT BASED</span></footer>
