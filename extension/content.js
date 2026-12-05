@@ -647,11 +647,13 @@
   let notePickerRequest = 0;
   let listedNotes = new Map();
   let pickerBusy = false;
+  let nextNoteOffset = 0;
   async function loadNotes(reset = true, background = false) {
     const subject = subjectSelect.value;
     const request = ++notePickerRequest;
     notePicker.hidden = !subject;
     if (!subject) {
+      pickerBusy = false;
       noteSelect.replaceChildren(new Option('Default (new Note)', ''));
       listedNotes = new Map();
       noteMore.hidden = true;
@@ -664,10 +666,14 @@
     pickerBusy = true;
     noteSelect.disabled = true;
     noteMore.hidden = true;
-    try {
-      const offset = listedNotes.size;
-      const result = await send('GET_NOTES_FOR_SUBJECT', { subjectSlug: subject, offset });
-      if (request !== notePickerRequest || subjectSelect.value !== subject) return;
+    const current = () => request === notePickerRequest && subjectSelect.value === subject;
+    function display(result, replace) {
+      nextNoteOffset = (replace ? 0 : nextNoteOffset) + (result.notes?.length || 0);
+      const selected = listedNotes.get(noteSelect.value);
+      if (replace) {
+        noteSelect.replaceChildren(new Option('Default (new Note)', ''));
+        listedNotes = new Map();
+      }
       for (const item of result.notes || []) {
         if (typeof item.id !== 'string' || typeof item.heading !== 'string' ||
             typeof item.version !== 'string') continue;
@@ -677,7 +683,32 @@
         option.textContent = item.heading;
         noteSelect.append(option);
       }
+      // Keep the revision the user actually selected, including after an
+      // uncertain append. A refresh must never silently rebase their retry.
+      if (selected) {
+        if (!listedNotes.has(selected.id)) noteSelect.append(new Option(selected.heading, selected.id));
+        listedNotes.set(selected.id, selected);
+        noteSelect.value = selected.id;
+      }
       noteMore.hidden = result.hasMore !== true;
+    }
+    try {
+      const offset = reset ? 0 : nextNoteOffset;
+      if (reset) {
+        const cached = await send('GET_NOTES_FOR_SUBJECT', {
+          subjectSlug: subject, offset: 0, cachedOnly: true,
+        }).catch(() => null);
+        if (!current()) return;
+        if (cached?.notes?.length) {
+          display(cached, true);
+          pickerBusy = false;
+          updateNoteButton();
+          noteMore.hidden = true;
+        }
+      }
+      const result = await send('GET_NOTES_FOR_SUBJECT', { subjectSlug: subject, offset });
+      if (!current()) return;
+      display(result, reset);
     } catch (error) {
       if (request === notePickerRequest && !background) setStatus(error.message || 'Could not load recent Notes.', true);
     } finally {

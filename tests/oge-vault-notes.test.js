@@ -167,3 +167,19 @@ test('GitHub listing fails closed instead of returning an incomplete 500+ note c
   assert.equal(client.paths.filter((call) =>
     call.path.startsWith('/contents/notes/')).length, 0);
 });
+
+test('single-note append uses three Contents requests and a competing edit wins the SHA check', async () => {
+  const client = mockClient();
+  const initial = await saveVaultNote(client, { subjectId, heading: 'ML', answer: 'First', pinned: true });
+  client.paths.length = 0;
+  const previous = await readVaultNote(client, initial.id);
+  const options = { id: initial.id, sha: initial.sha, previous };
+  const saved = await saveVaultNote(client, { ...previous, answer: 'First\n\nSecond' }, options);
+  assert.deepEqual(client.paths.map(step => step.method), ['GET', 'PUT', 'GET']);
+  assert.equal(client.paths[1].body.sha, initial.sha);
+  assert.equal(saved.createdAt, previous.createdAt);
+  assert.equal(saved.pinned, true);
+  await assert.rejects(saveVaultNote(client, { ...previous, answer: 'Stale' }, options),
+    error => error.status === 409);
+  assert.deepEqual(await readVaultNote(client, initial.id), saved);
+});

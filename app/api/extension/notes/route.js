@@ -6,8 +6,7 @@ import { checkRateLimit, rateLimitResponse } from '../../../../lib/rate-limit.js
 import { inspectLegacyCutoverForOwner, legacyCutoverBlockedResponse } from '../../../../lib/oge-vault-cutover-guard.js';
 import { withActiveOwnerMutation } from '../../../../lib/active-owner-mutation.js';
 import { vaultCaptureAvailable } from '../../../../lib/oge-vault-workspace-routing.js';
-import { getVaultNoteClient, listVaultNotePage, readVaultNote, readVaultNoteBlob } from '../../../../lib/oge-vault-notes.js';
-import { commitVaultNoteBatch } from '../../../../lib/oge-vault-batch.js';
+import { getVaultNoteClient, listVaultNotePage, readVaultNote, readVaultNoteBlob, saveVaultNote } from '../../../../lib/oge-vault-notes.js';
 import { withVaultSubjectWrite, VaultSubjectLockedError } from '../../../../lib/oge-vault-subject-fence.js';
 import { VaultGitHubError } from '../../../../lib/oge-vault-github.js';
 
@@ -145,10 +144,8 @@ export async function POST(request) {
       if (answer.length > 20000) return json({ error: 'The Note would exceed 20,000 characters.' }, 400);
       try {
         const saved = await withVaultSubjectWrite(ctx.db, ctx.owner.googleSub, subject, () =>
-          commitVaultNoteBatch(client, [{ action: 'update', id: previous.id, sha: previous.sha,
-            note: { subjectId: subject, heading: previous.heading, answer,
-              tags: previous.tags, favorite: previous.favorite, pinned: previous.pinned === true } }]));
-        return receipt(saved.results[0]);
+          saveVaultNote(client, { ...previous, answer }, { id: noteId, sha: version, previous }));
+        return receipt(saved);
       } catch (error) {
         if (error instanceof VaultSubjectLockedError) throw error;
         const current = await readVaultNote(client, noteId).catch(() => null);

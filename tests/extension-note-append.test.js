@@ -17,8 +17,8 @@ test('extension shows subject Notes selector, initial five titles and Show more'
   assert.match(content, /'APPEND_TO_NOTE'/);
   assert.match(content, /Append to ' \+ selected.heading/);
   assert.match(content, /noteMore.hidden = result.hasMore !== true/);
-  assert.match(content, /const offset = listedNotes.size/);
-  assert.match(content, /request !== notePickerRequest/);
+  assert.match(content, /const offset = reset \? 0 : nextNoteOffset/);
+  assert.match(content, /request === notePickerRequest/);
   assert.match(worker, /'GET_NOTES_FOR_SUBJECT'/);
   assert.match(worker, /'APPEND_TO_NOTE'/);
   assert.match(worker, /\/api\/extension\/notes/);
@@ -135,9 +135,9 @@ test('Vault append confirms a lost commit response and detects conflicting edits
     },
     withVaultSubjectWrite: async (_db, _owner, _subject, work) => work(),
     VaultSubjectLockedError: class extends Error {},
-    commitVaultNoteBatch: async (_client, [op]) => {
+    saveVaultNote: async (_client, note) => {
       writes++;
-      current = { ...original, ...op.note, sha: 'b'.repeat(40) };
+      current = { ...original, ...note, sha: 'b'.repeat(40) };
       throw Error('GitHub response lost after branch update');
     },
   };
@@ -154,4 +154,28 @@ test('Vault append confirms a lost commit response and detects conflicting edits
   current = { ...current, answer: 'Independently edited\n\nExtra' };
   assert.equal((await send()).status, 409);
   assert.equal(writes, 1);
+});
+
+test('the worker serves recent titles locally and isolates each extension connection', async () => {
+  const source = await read('../extension/service-worker.js');
+  const start = source.indexOf("  if (message.type === 'GET_NOTES_FOR_SUBJECT')");
+  const end = source.indexOf("  if (message.type === 'APPEND_TO_NOTE')", start);
+  const stored = {};
+  let calls = 0, token = 'one';
+  const page = { notes: [{ id: randomUUID(), heading: 'ML', version: 'a'.repeat(40) }], hasMore: true };
+  const ctx = { crypto, TextEncoder,
+    getConnection: async () => ({ origin: 'https://oge.example', token }),
+    apiRequest: async () => { calls++; return page; },
+    chrome: { storage: { session: {
+      get: async key => ({ [key]: stored[key] }),
+      set: async data => Object.assign(stored, data),
+    } } },
+  };
+  const picker = vm.runInNewContext('(async message => {' + source.slice(start, end) + '})', ctx);
+  const request = { type: 'GET_NOTES_FOR_SUBJECT', subjectSlug: randomUUID(), offset: 0 };
+  await picker(request);
+  assert.equal((await picker({ ...request, cachedOnly: true })).notes[0].heading, 'ML');
+  token = 'two';
+  assert.equal((await picker({ ...request, cachedOnly: true })).notes.length, 0);
+  assert.equal(calls, 1);
 });

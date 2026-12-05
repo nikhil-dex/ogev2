@@ -47,8 +47,8 @@ async function notifyWorkspaceChanged(origin, path, options) {
       chrome.tabs.sendMessage(tab.id, { type: 'OGE_WORKSPACE_CHANGED', groups })));
   } catch { /* Notification is optional; a completed save must stay successful. */ }
 }
-async function apiRequest(path, options = {}) {
-  const { origin, token } = await getConnection();
+async function apiRequest(path, options = {}, connection) {
+  const { origin, token } = connection ?? await getConnection();
   const recoverable = path === '/api/extension/vault-note' ||
     path === '/api/extension/vault-quick-note' ||
     (path === '/api/extension/notes' && /^[a-f0-9]{40}$/i.test(JSON.parse(options.body).version));
@@ -111,8 +111,29 @@ async function handleAction(message, sender) {
     if (typeof message.subjectSlug !== 'string' || !/^[a-f0-9-]{36}$/i.test(message.subjectSlug) ||
         !Number.isSafeInteger(message.offset) || message.offset < 0 || message.offset > 10000)
       throw new Error('Select a subject to browse Notes.');
-    return apiRequest('/api/extension/notes?subject=' +
-      encodeURIComponent(message.subjectSlug) + '&offset=' + message.offset);
+    const path = '/api/extension/notes?subject=' + encodeURIComponent(message.subjectSlug) +
+      '&offset=' + message.offset;
+    if (message.offset !== 0) return apiRequest(path);
+    const connection = await getConnection();
+    // Session storage survives service-worker suspension and clears on browser exit.
+    // A changed origin or token cannot read another connection's titles.
+    const digest = await crypto.subtle.digest('SHA-256',
+      new TextEncoder().encode(connection.origin + '|' + connection.token));
+    const key = 'notePicker:' + Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+    if (message.cachedOnly) {
+      const stored = await chrome.storage.session.get(key);
+      const entry = stored[key]?.find(item => item.subject === message.subjectSlug);
+      return entry && Date.now() - entry.at < 300000 ? entry.page : { notes: [] };
+    }
+    const page = await apiRequest(path, {}, connection);
+    try {
+      const stored = await chrome.storage.session.get(key);
+      const others = (stored[key] || []).filter(item => item.subject !== message.subjectSlug);
+      await chrome.storage.session.set({ [key]: [
+        { subject: message.subjectSlug, at: Date.now(), page }, ...others.slice(0, 11),
+      ] });
+    } catch { /* A cache miss on the next visit does not invalidate the fetched page. */ }
+    return page;
   }
   if (message.type === 'APPEND_TO_NOTE') {
     if (typeof message.content !== 'string' || !message.content.trim() ||

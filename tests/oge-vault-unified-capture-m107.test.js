@@ -64,7 +64,7 @@ test('M107 extension explicitly selects GitHub destination without double MongoD
   assert.match(api, /vaultCaptureAvailable\(owner\)/);
   assert.match(api, /getVaultNoteClient\(db/);
   assert.match(api, /readVaultNote\(client, id\)/);
-  assert.match(api, /commitVaultNoteBatch\(client, \[\{ action: 'create', id, note \}\]\)/);
+  assert.match(api, /saveVaultNote\(client, note, \{ id \}\)/);
   assert.match(api, /withVaultSubjectWrite\(db, owner\.googleSub/);
   assert.match(api, /alreadySaved: true/);
   assert.doesNotMatch(api, /collection\(['"](?:notes|quickNotes|personalQuickNotes)['"]\)|insertOne\(|updateOne\(/);
