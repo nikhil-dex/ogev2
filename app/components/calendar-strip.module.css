@@ -10,3 +10,4 @@
 .event { flex:none; padding:.2rem .75rem; border-inline-start:1px solid var(--line); }.event i { width:.5rem; height:.5rem; border-radius:50%; }
 .event strong,.event small { display:block; }.event strong { max-width:24ch; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 @media(max-width:650px) { .strip { flex-wrap:wrap; gap:.35rem .75rem; }.months { margin-left:auto; }.events { flex-basis:100%; }.event:first-child { border:0; padding-left:0; } }
+.savedEdge { box-shadow:inset 1.5px 0 #317746; }

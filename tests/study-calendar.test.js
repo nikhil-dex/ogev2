@@ -62,3 +62,11 @@ test('widget includes adjacent months, overlapping marks and reminders across Ne
   assert.equal(widget.upcoming[0].href,'/calendar?date=2027-01-01');
   assert.equal(widget.upcoming[0].category,'Lab practical');
 });
+
+test('calendar distinguishes published holidays from Sundays and preserves overlaps', async () => {
+  const { dayObservances } = await import('../lib/calendar-observances.js');
+  assert.deepEqual(dayObservances('2026-11-08').map(item => item.name), ['Diwali', 'Naraka Chaturdashi', 'Sunday']);
+  assert.equal(dayObservances('2027-03-23')[0].name, 'Holi');
+  assert.deepEqual(dayObservances('2028-01-02'), [{ kind:'sunday', name:'Sunday' }]);
+  assert.deepEqual(dayObservances('2026-12-07'), []);
+});

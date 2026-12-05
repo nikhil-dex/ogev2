@@ -54,10 +54,10 @@ export default function CalendarStrip({ data: initial, loading = false }) {
       {data.months.map(month => <span className={styles.month} key={month.month}>
         <strong>{monthName.format(Date.parse(month.month + '-01'))}</strong>
         <span className={styles.grid}>{month.days.map((day, i) =>
-          <span key={day.date} title={[day.date, ...(day.saved ? ['Notes saved'] : []), ...day.types.map(type => calendarTypes[type])].join(' · ')}
-            className={[styles.cell, day.saved ? colors.saved : colors[day.types[0]] || styles.empty, day.date === data.today ? styles.today : ''].filter(Boolean).join(' ')}
+          <span key={day.date} title={[day.date, ...(day.observances || []).map(item => item.name), ...(day.saved ? ['Notes saved'] : []), ...day.types.map(type => calendarTypes[type])].join(' · ')}
+            className={[styles.cell, colors[day.observances?.[0]?.kind] || (day.saved ? colors.saved : colors[day.types[0]] || styles.empty), day.saved && day.observances?.length && styles.savedEdge, day.date === data.today ? styles.today : ''].filter(Boolean).join(' ')}
             style={{ gridRow: (month.mondayOffset + i) % 7 + 1, gridColumn: Math.floor((month.mondayOffset + i) / 7) + 1 }}>
-            {day.saved && day.types.length > 0 && <i className={colors[day.types[0]]} />}
+            {(day.saved || day.observances?.length > 0) && day.types.length > 0 && <i className={colors[day.types[0]]} />}
           </span>)}</span>
       </span>)}
     </Link>}

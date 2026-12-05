@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { calendarTypes, categoryLabel, monthCells } from '../../lib/study-calendar.js';
+import { dayObservances, observanceKinds } from '../../lib/calendar-observances.js';
 import styles from './study-calendar.module.css';
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -76,7 +77,7 @@ export default function StudyCalendar({ today, initialDate = today }) {
       <strong>{year}</strong><button disabled={busy || year >= 2099} aria-label="Next year" onClick={() => choose((year + 1) + '-01-01')}>→</button>
       <button disabled={busy} onClick={() => choose(today)}>Today</button>
     </div></header>
-    <div className={styles.legend}>{Object.entries({ saved: 'Notes saved', ...calendarTypes }).map(([type, label]) =>
+    <div className={styles.legend}>{Object.entries({ saved: 'Notes saved', ...observanceKinds, ...calendarTypes }).map(([type, label]) =>
       <span key={type}><i className={styles[type]} />{label}</span>)}</div>
     <div ref={scroller} className={styles.scroll}><div className={styles.grid}>
       {weekdays.map((day, i) => <span className={styles.weekday} key={day} style={{gridRow: i + 2, gridColumn: 1}}>{day}</span>)}
@@ -90,11 +91,13 @@ export default function StudyCalendar({ today, initialDate = today }) {
             const time = instant(date), d = time.getUTCDate(), col = Math.floor(i / 7) + 1;
             const deadlines = byDay.get(date) || [];
             const types = [...new Set(deadlines.map(event => event.type))];
+            const observances = dayObservances(date);
             const detail = [fullDate.format(time), ...(days.has(date) ? ['Notes saved'] : []),
+              ...observances.map(item => item.name),
               ...deadlines.map(event => categoryLabel(event) + ' · ' + event.title)].join('\n');
             return <button key={date} type="button" disabled={busy} aria-label={detail} title={detail} aria-pressed={date === selected}
                 aria-current={date === today ? 'date' : undefined}
-                className={styles.cell + (days.has(date) ? ' ' + styles.activeDay : '')}
+                className={[styles.cell, styles[observances[0]?.kind], days.has(date) && styles.activeDay].filter(Boolean).join(' ')}
                 style={{gridColumn: col, gridRow: (i % 7) + 2}} onClick={() => choose(date)}>
                 {d}<span className={styles.dots}>{types.map(type => <i key={type} className={styles[type]} />)}</span>
               </button>;
@@ -102,10 +105,11 @@ export default function StudyCalendar({ today, initialDate = today }) {
         </div>;
       })}
     </div></div>
-    <p className={styles.hint}>Study days use India time. Hover over a date for details or select it to plan.</p>
+    <p className={styles.hint}>Study days use India time. Holiday dates follow the 2026–2027 central government calendar for Delhi/New Delhi. Hover over a date for details or select it to plan.</p>
     {error && <p role="alert">{error} <button onClick={() => { setError(''); setRefresh(v => v + 1); }}>Refresh</button></p>}
     {!loaded && !error && <p role="status">Loading your calendar…</p>}
     <div className={styles.panels}><section><h2>{fullDate.format(instant(selected))}</h2>
+      {dayObservances(selected).map(item => <p key={item.name}>{item.kind === 'sunday' ? item.name : observanceKinds[item.kind] + ' · ' + item.name}</p>)}
       {days.has(selected) && <p>● Notes saved</p>}
       {loaded && !byDay.has(selected) && <p>No reminders for this day.</p>}
       {(byDay.get(selected) || []).map(event => <div className={styles.item} key={event._id}>

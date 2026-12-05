@@ -34,3 +34,7 @@
 .item div { flex:1; min-width:0; }
 .item strong,.agenda strong { display:block; overflow-wrap:anywhere; }
 @media(max-width:740px) { .panels { grid-template-columns:1fr; }.calendar { padding-top:1rem; } }
+.sunday,.calendar .cell.sunday { background:#e2e9fa; color:#26374e; }
+.festival,.calendar .cell.festival { background:#f7dfa5; color:#46340c; }
+.gazetted,.calendar .cell.gazetted { background:#f3c5c4; color:#492023; }
+.calendar .activeDay:is(.sunday,.festival,.gazetted) { box-shadow:inset 4px 0 #317746; }
