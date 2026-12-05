@@ -202,7 +202,7 @@ test('extension refresh notifications follow successful writes and carry only mo
  const worker=await readFile(new URL('../extension/service-worker.js',import.meta.url),'utf8');
  const content=await readFile(new URL('../extension/content.js',import.meta.url),'utf8');
  const lifecycle=await readFile(new URL('../app/components/session-cache-lifecycle.js',import.meta.url),'utf8');
- assert.match(worker,/if \(!response.ok\) throw new Error[^\n]+\n  await notifyWorkspaceChanged/);
+ assert.match(worker,/if \(!response.ok\) \{[^}]+throw new Error[^}]+\}\s+void notifyWorkspaceChanged/);
  assert.match(worker,/chrome.tabs.query\(\{ url: origin \+ '\/\*' \}\)/);
  assert.match(worker,/\{ type: 'OGE_WORKSPACE_CHANGED', groups \}/);
  assert.match(worker,/method === 'GET' \|\| method === 'HEAD'/);

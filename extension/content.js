@@ -647,11 +647,13 @@
   let notePickerRequest = 0;
   let listedNotes = new Map();
   let pickerBusy = false;
-  async function loadNotes(reset = true) {
+  let nextNoteOffset = 0;
+  async function loadNotes(reset = true, background = false) {
     const subject = subjectSelect.value;
     const request = ++notePickerRequest;
     notePicker.hidden = !subject;
     if (!subject) {
+      pickerBusy = false;
       noteSelect.replaceChildren(new Option('Default (new Note)', ''));
       listedNotes = new Map();
       noteMore.hidden = true;
@@ -664,10 +666,14 @@
     pickerBusy = true;
     noteSelect.disabled = true;
     noteMore.hidden = true;
-    try {
-      const offset = listedNotes.size;
-      const result = await send('GET_NOTES_FOR_SUBJECT', { subjectSlug: subject, offset });
-      if (request !== notePickerRequest || subjectSelect.value !== subject) return;
+    const current = () => request === notePickerRequest && subjectSelect.value === subject;
+    function display(result, replace) {
+      nextNoteOffset = (replace ? 0 : nextNoteOffset) + (result.notes?.length || 0);
+      const selected = listedNotes.get(noteSelect.value);
+      if (replace) {
+        noteSelect.replaceChildren(new Option('Default (new Note)', ''));
+        listedNotes = new Map();
+      }
       for (const item of result.notes || []) {
         if (typeof item.id !== 'string' || typeof item.heading !== 'string' ||
             typeof item.version !== 'string') continue;
@@ -677,9 +683,34 @@
         option.textContent = item.heading;
         noteSelect.append(option);
       }
+      // Keep the revision the user actually selected, including after an
+      // uncertain append. A refresh must never silently rebase their retry.
+      if (selected) {
+        if (!listedNotes.has(selected.id)) noteSelect.append(new Option(selected.heading, selected.id));
+        listedNotes.set(selected.id, selected);
+        noteSelect.value = selected.id;
+      }
       noteMore.hidden = result.hasMore !== true;
+    }
+    try {
+      const offset = reset ? 0 : nextNoteOffset;
+      if (reset) {
+        const cached = await send('GET_NOTES_FOR_SUBJECT', {
+          subjectSlug: subject, offset: 0, cachedOnly: true,
+        }).catch(() => null);
+        if (!current()) return;
+        if (cached?.notes?.length) {
+          display(cached, true);
+          pickerBusy = false;
+          updateNoteButton();
+          noteMore.hidden = true;
+        }
+      }
+      const result = await send('GET_NOTES_FOR_SUBJECT', { subjectSlug: subject, offset });
+      if (!current()) return;
+      display(result, reset);
     } catch (error) {
-      if (request === notePickerRequest) setStatus(error.message || 'Could not load recent Notes.', true);
+      if (request === notePickerRequest && !background) setStatus(error.message || 'Could not load recent Notes.', true);
     } finally {
       if (request === notePickerRequest) {
         pickerBusy = false;
@@ -854,7 +885,7 @@
         if (!note.value.trim()) draftLessonKey = '';
         pendingLessonTimestamp = null;
         setStatus('Saved lesson Note “' + result.title + '”.' + (timestampUnavailable ? ' Playback time unavailable; video source saved.' : ''));
-        void loadNotes();
+        void loadNotes(true, true);
       } catch (error) { setStatus(error.message + ' Your text remains in the editor. Reopen Lesson Note before retrying.', true); }
       finally { savingCapture = false; updateNoteButton(); if (currentLessonKey() !== lessonPageKey) void syncLessonDestination(); }
       return;
@@ -880,7 +911,7 @@
           subjectSlug: submittedSubject, noteId: selectedNote.id,
           version: selectedNote.version, content: submittedContent,
         });
-        if (result.confirmed !== true || result.id !== selectedNote.id)
+        if (result.confirmed !== true || result.id !== selectedNote.id || !result.version)
           throw new Error('Append was not confirmed. Refresh before retrying.');
         pendingSavedUpdate = null;
         pendingVaultCapture = null;
@@ -896,7 +927,7 @@
         }
         setStatus('Appended to “' + result.title + '”.' +
           (note.value ? ' Newer edits remain here; select the Note again after reviewing them.' : ''));
-        void loadNotes();
+        selectedNote.version = result.version;
         return;
       }
       if (submittedToVault) {
@@ -971,7 +1002,7 @@
         : result.destination === 'notes'
           ? 'Saved “' + result.title + '” to ' + result.subject + ' in Notes.'
           : 'Saved “' + result.title + '” to Quick Notes.';
-      if (submittedSubject) void loadNotes();
+      if (submittedSubject) void loadNotes(true, true);
       setStatus(confirmation + (unchanged ? ''
         : submittedToVault && submittedSubject && subjectSelect.value === submittedSubject
           ? ' Newer edits are still here; press Save again to update the same Note.'

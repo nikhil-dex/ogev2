@@ -3,8 +3,7 @@ import { getDatabase } from '../../../../lib/mongodb.js';
 import { readLimitedBody } from '../../../../lib/read-limited-body.js';
 import { checkRateLimit, rateLimitResponse } from '../../../../lib/rate-limit.js';
 import { vaultCaptureFields } from '../../../../lib/oge-vault-quick-capture.js';
-import { noteFilePath, getVaultNoteClient, readVaultNote } from '../../../../lib/oge-vault-notes.js';
-import { commitVaultNoteBatch } from '../../../../lib/oge-vault-batch.js';
+import { noteFilePath, getVaultNoteClient, readVaultNote, saveVaultNote } from '../../../../lib/oge-vault-notes.js';
 import { VaultGitHubError } from '../../../../lib/oge-vault-github.js';
 import { withVaultSubjectWrite, VaultSubjectLockedError } from '../../../../lib/oge-vault-subject-fence.js';
 import { vaultCaptureAvailable } from '../../../../lib/oge-vault-workspace-routing.js';
@@ -26,7 +25,7 @@ export const OPTIONS = () => new Response(null, { status: 204, headers: HEADERS 
  * M107: explicit NEW extension destination for a selected subject.
  * The existing /api/extension/quick-note legacy behavior is not rewritten.
  * A token selects its existing owner; the server looks up their connected
- * Vault. Only the private GitHub Note batch writer saves permanent content.
+ * Vault. Only the private GitHub Note writer saves permanent content.
  * The browser supplies a stable captureId so a lost response cannot create
  * multiple independent Notes when the user tries the same Save again.
  */
@@ -98,12 +97,10 @@ async function saveExtensionNote(request, updateExisting) {
         return json({ error: 'This Note changed in GitHub. Open the saved Note to review edits before saving.' }, 409);
       try {
         const updatedNote = { ...note,
-          favorite: previous.favorite, tags: previous.tags };
+          favorite: previous.favorite, tags: previous.tags, pinned: previous.pinned };
         const result = await withVaultSubjectWrite(db, owner.googleSub, note.subjectId, () =>
-          commitVaultNoteBatch(client, [{
-            action: 'update', id, sha: previous.sha, note: updatedNote,
-          }]));
-        return receipt(result.results[0]);
+          saveVaultNote(client, updatedNote, { id, sha: previous.sha, previous }));
+        return receipt(result);
       } catch (error) {
         const recovered = await readVaultNote(client, id).catch(() => null);
         if (matches(recovered)) return receipt(recovered, true);
@@ -132,9 +129,9 @@ async function saveExtensionNote(request, updateExisting) {
     if (previous) return previous;
     try {
       const result = await withVaultSubjectWrite(db, owner.googleSub, note.subjectId, () =>
-        commitVaultNoteBatch(client, [{ action: 'create', id, note }]));
+        saveVaultNote(client, note, { id }));
       return json({
-        id, sha: result.results[0].sha, title: result.results[0].heading,
+        id, sha: result.sha, title: result.heading,
         subject: subject.name, destination: 'vault', confirmed: true,
       }, 201);
     } catch (error) {

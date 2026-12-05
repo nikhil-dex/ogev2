@@ -6,8 +6,7 @@ import { checkRateLimit, rateLimitResponse } from '../../../../lib/rate-limit.js
 import { inspectLegacyCutoverForOwner, legacyCutoverBlockedResponse } from '../../../../lib/oge-vault-cutover-guard.js';
 import { withActiveOwnerMutation } from '../../../../lib/active-owner-mutation.js';
 import { vaultCaptureAvailable } from '../../../../lib/oge-vault-workspace-routing.js';
-import { getVaultNoteClient, listVaultNotePage, readVaultNote } from '../../../../lib/oge-vault-notes.js';
-import { commitVaultNoteBatch } from '../../../../lib/oge-vault-batch.js';
+import { getVaultNoteClient, listVaultNotePage, readVaultNote, readVaultNoteBlob, saveVaultNote } from '../../../../lib/oge-vault-notes.js';
 import { withVaultSubjectWrite, VaultSubjectLockedError } from '../../../../lib/oge-vault-subject-fence.js';
 import { VaultGitHubError } from '../../../../lib/oge-vault-github.js';
 
@@ -130,16 +129,29 @@ export async function POST(request) {
       const previous = await readVaultNote(client, noteId);
       if (previous.subjectId !== subject)
         return json({ error: 'This Note belongs to another subject.' }, 409);
-      if (previous.sha !== version)
-        return json({ error: 'This Note changed. Refresh the list before appending.' }, 409);
+      const receipt = (note) => json({ id: note.id, title: note.heading,
+        version: note.sha, subject: selectedSubject.name, confirmed: true });
+      const matchesAppend = (base, current) => base.subjectId === subject &&
+        current?.subjectId === subject && current.answer === base.answer + '\n\n' + content;
+      if (previous.sha !== version) {
+        // A response may have been lost after GitHub committed. Compare the
+        // entire requested transformation against its immutable starting blob.
+        const base = await readVaultNoteBlob(client, noteId, version);
+        if (matchesAppend(base, previous)) return receipt(previous);
+        return json({ error: 'This Note changed. Review it in Oge before appending again.' }, 409);
+      }
       const answer = previous.answer + '\n\n' + content;
       if (answer.length > 20000) return json({ error: 'The Note would exceed 20,000 characters.' }, 400);
-      const saved = await withVaultSubjectWrite(ctx.db, ctx.owner.googleSub, subject, () =>
-        commitVaultNoteBatch(client, [{ action: 'update', id: previous.id, sha: previous.sha,
-          note: { subjectId: subject, heading: previous.heading, answer,
-            tags: previous.tags, favorite: previous.favorite, pinned: previous.pinned === true } }]));
-      return json({ id: saved.results[0].id, title: saved.results[0].heading,
-        version: saved.results[0].sha, subject: selectedSubject.name, confirmed: true });
+      try {
+        const saved = await withVaultSubjectWrite(ctx.db, ctx.owner.googleSub, subject, () =>
+          saveVaultNote(client, { ...previous, answer }, { id: noteId, sha: version, previous }));
+        return receipt(saved);
+      } catch (error) {
+        if (error instanceof VaultSubjectLockedError) throw error;
+        const current = await readVaultNote(client, noteId).catch(() => null);
+        if (matchesAppend(previous, current)) return receipt(current);
+        throw error;
+      }
     }
     if (!ObjectId.isValid(noteId) || !Number.isFinite(Date.parse(version)))
       return json({ error: 'Select an existing Note.' }, 400);
@@ -175,8 +187,12 @@ export async function POST(request) {
     }, { sessionVersion: ctx.owner.sessionVersion ?? 0 });
   } catch (error) {
     if (error instanceof VaultSubjectLockedError) return json({ error: error.message }, 409);
-    if (error instanceof VaultGitHubError)
-      return json({ error: 'GitHub Note changed or could not be saved. Refresh before retrying.' }, 409);
+    if (error instanceof VaultGitHubError) {
+      if (error.status === 404) return json({ error: 'The Note or its selected revision is unavailable.' }, 404);
+      if (error.status === 429) return json({ error: 'GitHub is rate limiting requests. Try again later.' }, 429);
+      if ([409, 422].includes(error.status)) return json({ error: 'GitHub reported a conflict. Review the Note before retrying.' }, 409);
+      return json({ error: 'GitHub could not confirm the append. Retry with the same text and Note selected.' }, 503);
+    }
     console.error('Extension Note append failed:', error?.name);
     return json({ error: 'Could not confirm append. Refresh before retrying to avoid duplicate text.' }, 503);
   }

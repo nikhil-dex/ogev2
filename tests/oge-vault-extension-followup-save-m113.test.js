@@ -152,7 +152,7 @@ test('M113 API supports revision-aware updating and no permanent Mongo Note cont
   const worker = await read('../extension/service-worker.js');
   assert.match(api, /export const PUT = \(request\) => saveExtensionNote\(request, true\)/);
   assert.match(api, /previous\.sha !== data\.sha\.toLowerCase\(\)/);
-  assert.match(api, /action: 'update', id, sha: previous\.sha, note: updatedNote/);
+  assert.match(api, /saveVaultNote\(client, updatedNote, \{ id, sha: previous\.sha, previous \}\)/);
   assert.match(api, /if \(matches\(previous\)\) return receipt\(previous, true\)/);
   assert.match(api, /if \(matches\(recovered\)\) return receipt\(recovered, true\)/);
   assert.match(api, /favorite: previous\.favorite, tags: previous\.tags/);
