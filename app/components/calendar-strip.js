@@ -1,8 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { calendarTypes } from '../../lib/study-calendar.js';
 import colors from '../calendar/study-calendar.module.css';
 import styles from './calendar-strip.module.css';
@@ -10,18 +9,45 @@ import styles from './calendar-strip.module.css';
 const monthName = new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' });
 const shortDate = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
-export default function CalendarStrip({ data, loading = false }) {
-  const router = useRouter();
-  const nextMidnight = data?.nextMidnight;
+export default function CalendarStrip({ data: initial, loading = false }) {
+  const [latest, setLatest] = useState(null);
+  const data = latest?.initial === initial ? latest.widget : initial;
   useEffect(() => {
     if (loading) return;
-    const refresh = () => router.refresh();
-    const timer = nextMidnight
-      ? setTimeout(refresh, Math.max(1000, Date.parse(nextMidnight) - Date.now()))
-      : undefined;
-    window.addEventListener('focus', refresh);
-    return () => { clearTimeout(timer); window.removeEventListener('focus', refresh); };
-  }, [router, loading, nextMidnight]);
+    const controller = new AbortController();
+    let timer, missedMidnight = false, running = false, lastRead = Date.now();
+    function schedule(midnight) {
+      clearTimeout(timer);
+      const delay = Date.parse(midnight) - Date.now();
+      // A stale deadline (or a fast client clock) must not become a retry loop.
+      if (delay > 0) timer = setTimeout(() => {
+        missedMidnight = true;
+        void refresh();
+      }, delay);
+    }
+    async function refresh() {
+      if (running || document.visibilityState !== 'visible') return;
+      running = true;
+      missedMidnight = false;
+      lastRead = Date.now();
+      try {
+        const response = await fetch('/api/calendar/widget', { cache: 'no-store', signal: controller.signal });
+        if (!response.ok) return;
+        const widget = await response.json();
+        if (controller.signal.aborted) return;
+        setLatest({ initial, widget });
+        if (widget.enabled) schedule(widget.nextMidnight);
+      } catch { /* Keep the displayed reminders during a temporary outage. */ }
+      finally { running = false; }
+    }
+    function visible() {
+      if (document.visibilityState === 'visible' && (missedMidnight || Date.now() - lastRead >= 30000)) void refresh();
+    }
+    schedule(initial?.nextMidnight);
+    document.addEventListener('visibilitychange', visible);
+    return () => { controller.abort(); clearTimeout(timer); document.removeEventListener('visibilitychange', visible); };
+  }, [initial, loading]);
+  if (data?.enabled === false) return null;
   return <aside className={styles.strip} aria-label="Study calendar reminders">
     <Link href="/calendar" className={styles.name}>Study Calendar ↗</Link>
     {data && <Link href="/calendar" aria-label="Open activity calendar" className={styles.months}>
