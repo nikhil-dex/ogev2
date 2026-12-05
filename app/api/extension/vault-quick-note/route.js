@@ -66,10 +66,13 @@ export async function POST(request) {
     // Stable UUID is owned by this extension capture, never a GitHub path.
     const captureId = id.toLowerCase();
     standaloneCapturePath('quick-notes', captureId);
-    const confirmed = (note, alreadySaved) => json({
-      id: note.id, sha: note.sha, title: note.title,
-      destination: 'quick-notes', confirmed: true, alreadySaved,
-    }, alreadySaved ? 200 : 201);
+    const confirmed = async (note, alreadySaved) => {
+      if (alreadySaved) await client.recordSave?.(note.updatedAt || note.createdAt);
+      return json({
+        id: note.id, sha: note.sha, title: note.title,
+        destination: 'quick-notes', confirmed: true, alreadySaved,
+      }, alreadySaved ? 200 : 201);
+    };
 
     const current = await getVaultStandaloneCapture(client, 'quick-notes', captureId)
       .catch(error => {

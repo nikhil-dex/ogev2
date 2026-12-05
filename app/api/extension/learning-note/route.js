@@ -1,3 +1,4 @@
+import { markCalendarSave } from '../../../../lib/calendar-activity.js';
 import { ObjectId } from 'mongodb';
 import { hashExtensionToken } from '../../../../lib/extension-token.js';
 import { getDatabase } from '../../../../lib/mongodb.js';
@@ -126,6 +127,7 @@ export async function POST(request) {
       }
       const now = new Date();
       await notes.insertOne({ _id: noteId, ownerId: owner.googleSub, subjectSlug: track.subjectSlug, heading, answer: firstCapture, tags: [], favorite: false, createdAt: now, updatedAt: now, revisions: [] }, { session });
+      await markCalendarSave(db, { googleSub: owner.googleSub }, { session });
       return json({ id: ids.mongoId, title: heading, destination: 'notes', confirmed: true, version: now.toISOString() }, 201);
     }, { extensionTokenHash: tokenHash });
     return remember(response, 'notes');

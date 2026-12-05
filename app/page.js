@@ -56,6 +56,7 @@ export default async function HomePage() {
   // GitHub Vault does not use the legacy MongoDB revision queue or history pages.
   // Per-note GitHub history is accessible within Vault Notes instead.
   const visibleModules = [
+    { number: '11', group: 'PLAN', title: 'Study Calendar', description: 'See your study days, exams and upcoming deadlines.', href: '/calendar', icon: '▦' },
     ...(account.notesStorage === 'github' && filesReady ? [{
       number: '00', group: 'PERSONAL', title: 'Custom Pages',
       description: 'Open HTML pages, PDFs and images from your own private GitHub Vault.',

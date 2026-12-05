@@ -1,3 +1,4 @@
+import { markCalendarSave } from '../../../../lib/calendar-activity.js';
 import { ObjectId } from 'mongodb';
 import { hashExtensionToken } from '../../../../lib/extension-token.js';
 import { getDatabase } from '../../../../lib/mongodb.js';
@@ -137,7 +138,10 @@ export async function POST(request) {
         // A response may have been lost after GitHub committed. Compare the
         // entire requested transformation against its immutable starting blob.
         const base = await readVaultNoteBlob(client, noteId, version);
-        if (matchesAppend(base, previous)) return receipt(previous);
+        if (matchesAppend(base, previous)) {
+          await client.recordSave?.(previous.updatedAt);
+          return receipt(previous);
+        }
         return json({ error: 'This Note changed. Review it in Oge before appending again.' }, 409);
       }
       const answer = previous.answer + '\n\n' + content;
@@ -149,7 +153,10 @@ export async function POST(request) {
       } catch (error) {
         if (error instanceof VaultSubjectLockedError) throw error;
         const current = await readVaultNote(client, noteId).catch(() => null);
-        if (matchesAppend(previous, current)) return receipt(current);
+        if (matchesAppend(previous, current)) {
+          await client.recordSave?.(current.updatedAt);
+          return receipt(current);
+        }
         throw error;
       }
     }
@@ -182,6 +189,7 @@ export async function POST(request) {
           savedAt: previous.updatedAt || previous.createdAt }], $slice: -20 } } }, { session });
       if (updated.matchedCount !== 1)
         return json({ error: 'This Note changed. Refresh before appending.' }, 409);
+      await markCalendarSave(ctx.db, { googleSub: ctx.owner.googleSub }, { session });
       return json({ id: noteId, title: previous.heading, subject: selectedSubject.name,
         version: updatedAt.toISOString(), confirmed: true });
     }, { sessionVersion: ctx.owner.sessionVersion ?? 0 });
