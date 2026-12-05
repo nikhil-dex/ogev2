@@ -18,6 +18,7 @@ export async function saveHomeModules(formData) {
     { $set: { homeModules: modules, updatedAt: new Date() } },
   );
   if (result.matchedCount !== 1) redirect('/register');
+  revalidatePath('/');
   revalidatePath('/vault/notes');
   redirect('/settings#homepage-modules');
 }

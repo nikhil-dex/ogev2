@@ -34,7 +34,7 @@ export default function CalendarStrip() {
     window.addEventListener('focus', refresh);
     return () => { controller?.abort(); clearTimeout(timer); window.removeEventListener('focus', refresh); };
   }, []);
-  if ((!data && !error) || data?.enabled === false) return null;
+  if (data?.enabled === false) return null;
   return <aside className={styles.strip} aria-label="Study calendar reminders">
     <Link href="/calendar" className={styles.name}>Study Calendar ↗</Link>
     {data && <Link href="/calendar" aria-label="Open activity calendar" className={styles.months}>
@@ -49,6 +49,7 @@ export default function CalendarStrip() {
       </span>)}
     </Link>}
     {error ? <span>Reminders unavailable. <Link href="/calendar">Open calendar</Link></span>
+      : !data ? <span role="status">Loading reminders…</span>
       : data.upcoming.length === 0 ? <span>No upcoming reminders</span>
       : <div className={styles.events}>{data.upcoming.map(event =>
         <Link className={styles.event} key={event.id} href={event.href} title={event.category + ' · ' + event.title + ' · ' + event.date}>
