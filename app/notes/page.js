@@ -1709,7 +1709,7 @@ export default function NotesPage({
           <h2 id="formTitle">{editingId ? 'Edit note' : 'Add a note'}<span className="period">.</span></h2>
           <p className="form-subtitle">{editingId ? 'Update the heading, tags, or answer.' : 'Give it a clear heading and capture what you learned.'}</p>
           <form id="noteForm" onSubmit={saveNote}>
-            {vaultMode && <p className="field-hint">Type {'<camera/>'} in the note body to add a photo later from the reader.</p>}
+            {vaultMode && <p className="field-hint">Type {'<camera/>'} to add a photo later, or put {'<image src="https://example.com/photo.jpg"/>'} on its own line to show a linked image.</p>}
             <label htmlFor="heading">HEADING</label>
             <input ref={headingRef} id="heading" maxLength={160} placeholder="Enter a note title" value={heading} onChange={(event) => { setHeading(event.target.value); setDraftStatus('Unsaved changes'); }} disabled={hybridDrafts && (!hybridReady || saving)} required />
             <label htmlFor="noteTags">TAGS <span className="field-hint">comma-separated · up to 10</span></label>
