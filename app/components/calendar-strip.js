@@ -11,7 +11,7 @@ const shortDate = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short'
 
 export default function CalendarStrip({ data: initial, loading = false }) {
   const [latest, setLatest] = useState(null);
-  const data = latest?.initial === initial ? latest.widget : initial;
+  const data = latest !== null && latest.initial === initial ? latest.widget : initial;
   useEffect(() => {
     if (loading) return;
     const controller = new AbortController();
