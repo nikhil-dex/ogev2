@@ -17,10 +17,10 @@ async function request(url, options) {
   return data;
 }
 
-export default function StudyCalendar({ today }) {
-  const [year, setYear] = useState(Number(today.slice(0, 4)));
-  const [selected, setSelected] = useState(today);
-  const [form, setForm] = useState(blank(today));
+export default function StudyCalendar({ today, initialDate = today }) {
+  const [year, setYear] = useState(Number(initialDate.slice(0, 4)));
+  const [selected, setSelected] = useState(initialDate);
+  const [form, setForm] = useState(blank(initialDate));
   const [snapshot, setSnapshot] = useState(null);
   const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState(false);

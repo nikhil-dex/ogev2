@@ -6,6 +6,7 @@ import { getDatabase } from '../lib/mongodb.js';
 import { redirect } from 'next/navigation';
 import ThemeToggle from './components/theme-toggle';
 import SiteNavbar from './components/site-navbar';
+import CalendarStrip from './components/calendar-strip';
 import HomeNewsFeed from './components/home-news-feed';
 import EnglishWordExplainer from './components/english-word-explainer';
 import HomeDashboard from './components/home-dashboard';
@@ -98,6 +99,7 @@ export default async function HomePage() {
     <main className={`shell hub-shell oge-shell${!showNews && !showDictionary ? ' oge-home-no-extras' : ''}`}>
       <SiteNavbar notesHref={notesHref} showNews={showNews} actions={<><Link className="oge-signin" href="/settings">Settings <span aria-hidden="true">↗</span></Link><ThemeToggle /></>} />
 
+      {homeModuleVisible(homeModules, 'calendar') && <CalendarStrip />}
       {showNews && <HomeNewsFeed />}
 
       {showDictionary && <EnglishWordExplainer />}

@@ -36,3 +36,29 @@ test('calendar reminder mutations reach the shared MongoDB rate limiter', async 
   assert.equal((await checkOwnerMutationLimit(db, 'test-owner', 'calendar')).allowed, true);
   assert.equal(calls, 1);
 });
+
+test('widget includes adjacent months, overlapping marks and reminders across New Year', async () => {
+  const { calendarWidget } = await import('../lib/calendar-widget.js');
+  const db = { collection(name) {
+    assert.equal(name, 'calendarReminders');
+    return {
+      aggregate(pipeline) {
+        assert.deepEqual(pipeline[0].$match, { ownerId:'one', date:{ $gte:'2026-11-01', $lte:'2027-01-31' } });
+        return { toArray:async () => [{ _id:'2026-12-31', types:['exam','study'] }] };
+      },
+      find(query) {
+        assert.deepEqual(query, { ownerId:'one', date:{ $gte:'2026-12-31' } });
+        return { sort:() => ({ limit(n) {
+          assert.equal(n,3);
+          return { toArray:async () => [{ _id:'test', date:'2027-01-01', title:'CN viva', type:'custom', customLabel:'Lab practical' }] };
+        } }) };
+      },
+    };
+  } };
+  const widget = await calendarWidget(db, 'one', ['2026-12-31'], new Date('2026-12-31T18:29:00Z'));
+  assert.equal(widget.nextMidnight,'2026-12-31T18:30:00.000Z');
+  assert.deepEqual(widget.months[1].days.at(-1), {date:'2026-12-31', saved:true, types:['exam','study']});
+  assert.equal(widget.upcoming[0].daysUntil,1);
+  assert.equal(widget.upcoming[0].href,'/calendar?date=2027-01-01');
+  assert.equal(widget.upcoming[0].category,'Lab practical');
+});
