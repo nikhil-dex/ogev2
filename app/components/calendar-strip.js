@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { calendarTypes } from '../../lib/study-calendar.js';
 import colors from '../calendar/study-calendar.module.css';
 import styles from './calendar-strip.module.css';
@@ -9,32 +10,18 @@ import styles from './calendar-strip.module.css';
 const monthName = new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' });
 const shortDate = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
-export default function CalendarStrip() {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(false);
+export default function CalendarStrip({ data, loading = false }) {
+  const router = useRouter();
+  const nextMidnight = data?.nextMidnight;
   useEffect(() => {
-    let controller, timer;
-    async function refresh() {
-      controller?.abort();
-      clearTimeout(timer);
-      const current = controller = new AbortController();
-      try {
-        const response = await fetch('/api/calendar/widget', { cache: 'no-store', signal: current.signal });
-        if (!response.ok) throw new Error();
-        const widget = await response.json();
-        if (current.signal.aborted) return;
-        setData(widget);
-        setError(false);
-        if (widget.enabled) timer = setTimeout(refresh, Math.max(1000, Date.parse(widget.nextMidnight) - Date.now()));
-      } catch {
-        if (!current.signal.aborted) { setData(null); setError(true); }
-      }
-    }
-    void refresh();
+    if (loading) return;
+    const refresh = () => router.refresh();
+    const timer = nextMidnight
+      ? setTimeout(refresh, Math.max(1000, Date.parse(nextMidnight) - Date.now()))
+      : undefined;
     window.addEventListener('focus', refresh);
-    return () => { controller?.abort(); clearTimeout(timer); window.removeEventListener('focus', refresh); };
-  }, []);
-  if (data?.enabled === false) return null;
+    return () => { clearTimeout(timer); window.removeEventListener('focus', refresh); };
+  }, [router, loading, nextMidnight]);
   return <aside className={styles.strip} aria-label="Study calendar reminders">
     <Link href="/calendar" className={styles.name}>Study Calendar ↗</Link>
     {data && <Link href="/calendar" aria-label="Open activity calendar" className={styles.months}>
@@ -48,8 +35,8 @@ export default function CalendarStrip() {
           </span>)}</span>
       </span>)}
     </Link>}
-    {error ? <span>Reminders unavailable. <Link href="/calendar">Open calendar</Link></span>
-      : !data ? <span role="status">Loading reminders…</span>
+    {loading ? <span role="status">Loading reminders…</span>
+      : !data ? <span>Reminders unavailable. <Link href="/calendar">Open calendar</Link></span>
       : data.upcoming.length === 0 ? <span>No upcoming reminders</span>
       : <div className={styles.events}>{data.upcoming.map(event =>
         <Link className={styles.event} key={event.id} href={event.href} title={event.category + ' · ' + event.title + ' · ' + event.date}>

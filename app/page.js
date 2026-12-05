@@ -1,4 +1,7 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
+import { calendarWidget } from '../lib/calendar-widget.js';
+import { ownerMutationFilter } from '../lib/active-owner-mutation.js';
 import SiteFooter from './components/site-footer';
 import { auth } from '../auth.js';
 import { hasActiveExtensionToken } from '../lib/extension-token.js';
@@ -26,11 +29,18 @@ const modules = [
 
 export const dynamic = 'force-dynamic';
 
+async function HomeCalendar({ db, ownerId, saveDays }) {
+  let data = null;
+  try { data = await calendarWidget(db, ownerId, saveDays); }
+  catch (error) { console.error('Home calendar unavailable:', error?.name); }
+  return <CalendarStrip data={data} />;
+}
+
 export default async function HomePage() {
   const session = await auth();
   if (!session?.user?.id) redirect('/register');
   const db = await getDatabase();
-  const account = await db.collection('users').findOne({ googleSub: session.user.id }, { projection: { onboardingComplete: 1, vault: 1, notesStorage: 1, homeModules: 1, optionalFeatures: 1, extensionTokenHash: 1, extensionTokenExpiresAt: 1 } });
+  const account = await db.collection('users').findOne(ownerMutationFilter(session.user.id, { sessionVersion: session.user.sessionVersion }), { projection: { onboardingComplete: 1, vault: 1, notesStorage: 1, homeModules: 1, calendarSaveDays: 1, optionalFeatures: 1, extensionTokenHash: 1, extensionTokenExpiresAt: 1 } });
   if (!account?.onboardingComplete) redirect('/onboarding');
   // Once GitHub Notes is enabled for a connected owner, the main Notes card
   // should open the actual GitHub-backed editor, not the older MongoDB UI.
@@ -99,7 +109,9 @@ export default async function HomePage() {
     <main className={`shell hub-shell oge-shell${!showNews && !showDictionary ? ' oge-home-no-extras' : ''}`}>
       <SiteNavbar notesHref={notesHref} showNews={showNews} actions={<><Link className="oge-signin" href="/settings">Settings <span aria-hidden="true">↗</span></Link><ThemeToggle /></>} />
 
-      {homeModuleVisible(homeModules, 'calendar') && <CalendarStrip />}
+      {homeModuleVisible(homeModules, 'calendar') && <Suspense fallback={<CalendarStrip loading />}>
+        <HomeCalendar db={db} ownerId={session.user.id} saveDays={account.calendarSaveDays} />
+      </Suspense>}
       {showNews && <HomeNewsFeed />}
 
       {showDictionary && <EnglishWordExplainer />}
