@@ -31,3 +31,29 @@ test('crop trims selected edges and rejects invalid values',()=>{
  assert.deepEqual(imageCropBounds(1000,500),{x:0,y:0,width:1000,height:500});
  assert.throws(()=>imageCropBounds(1000,500,{left:99}));
 });
+
+import { markdownHtml } from '../lib/markdown.js';
+import { notePdfBlocks } from '../lib/oge-note-pdf-layout.js';
+import { vaultCaptureFields } from '../lib/oge-vault-quick-capture.js';
+
+test('linked images keep the original URL and caption across capture, reader, and PDF layout', () => {
+  const url = 'https://example.com/image?size=1&format=png';
+  const tag = '<image src="' + url + '" caption="A & B"/>';
+  const capture = vaultCaptureFields(tag + '\nExplanation', id);
+  assert.equal(capture.heading, 'A & B');
+  assert.equal(capture.answer, tag + '\nExplanation');
+  assert.match(markdownHtml(capture.answer), /src="https:\/\/example.com\/image\?size=1&amp;format=png"/);
+  assert.match(markdownHtml(capture.answer), /<figcaption>A &amp; B<\/figcaption>/);
+  assert.deepEqual(notePdfBlocks(tag)[0], { kind: 'attachment', slot: {url, caption:'A & B'} });
+  assert.equal(pendingCameraCount(tag), 0);
+});
+
+test('invalid image tags and Markdown code examples remain text', () => {
+  const tag = '<image src="https://example.com/image"/>';
+  for (const literal of ['    ' + tag, '`' + tag + '`', '~~~\n' + tag + '\n~~~',
+    '```html\n' + tag + '\n```', '\\' + tag, '<image src="javascript:alert(1)"/>',
+    '<image src="https://user:password@example.com/x"/>', '<image src="https://example.com/x" onload="bad"/>']) {
+    assert.doesNotMatch(markdownHtml(literal), /<img /);
+    assert.ok(notePdfBlocks(literal).every(block => block.kind !== 'attachment'));
+  }
+});
