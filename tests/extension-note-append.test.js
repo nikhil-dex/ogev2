@@ -86,3 +86,72 @@ test('choosing an existing Note appends, preserves typed text on failure and doe
   assert.equal(calls[1].payload.version, 'a'.repeat(40));
   assert.equal(calls[1].payload.content, 'Additional learning points');
 });
+
+test('a lost Vault response replays the identical request and a stalled tab cannot delay confirmation', async () => {
+  const worker = await read('../extension/service-worker.js');
+  const requests = [];
+  const context = {
+    getConnection: async () => ({ origin: 'https://oge.example', token: 'test' }),
+    notifyWorkspaceChanged: () => new Promise(() => {}),
+    fetch: async (url, init) => {
+      requests.push({ url, init });
+      if (requests.length === 1) throw new Error('response lost');
+      return Response.json({ confirmed: true });
+    },
+  };
+  vm.runInNewContext(worker.slice(worker.indexOf('async function apiRequest('),
+    worker.indexOf('function validWebsiteUrl(')), context);
+  const body = JSON.stringify({ noteId: randomUUID(), version: 'a'.repeat(40), content: 'one append' });
+  const result = await context.apiRequest('/api/extension/notes', { method: 'POST', body });
+  assert.equal(result.confirmed, true);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].init, requests[1].init);
+  assert.equal(requests[1].init.body, body);
+  requests.length = 0;
+  await assert.rejects(context.apiRequest('/api/extension/quick-note', { method: 'POST', body }));
+  assert.equal(requests.length, 1);
+});
+
+test('Vault append confirms a lost commit response and detects conflicting edits on replay', async () => {
+  const route = await read('../app/api/extension/notes/route.js');
+  const subject = randomUUID();
+  const id = randomUUID();
+  const original = { id, subjectId: subject, heading: 'ML', answer: 'Original', sha: 'a'.repeat(40) };
+  let current = original, writes = 0;
+  const context = {
+    Response,
+    UUID: /^[a-f0-9-]{36}$/, SHA: /^[a-f0-9]{40}$/,
+    json: (data, status = 200) => Response.json(data, { status }),
+    readLimitedBody: req => req.text(),
+    ownerFor: async () => ({ owner: { googleSub: 'owner' } }),
+    checkRateLimit: async () => ({ allowed: true }),
+    subjectFor: async () => ({ name: 'AI' }), vaultCaptureAvailable: () => true,
+    getVaultNoteClient: async () => ({}),
+    readVaultNote: async () => current,
+    readVaultNoteBlob: async (_client, noteId, version) => {
+      assert.equal(noteId, id);
+      assert.equal(version, original.sha);
+      return original;
+    },
+    withVaultSubjectWrite: async (_db, _owner, _subject, work) => work(),
+    VaultSubjectLockedError: class extends Error {},
+    commitVaultNoteBatch: async (_client, [op]) => {
+      writes++;
+      current = { ...original, ...op.note, sha: 'b'.repeat(40) };
+      throw Error('GitHub response lost after branch update');
+    },
+  };
+  vm.runInNewContext(route.slice(route.indexOf('export async function POST')).replace('export ', ''), context);
+  const send = () => context.POST(new Request('https://oge.example/api/extension/notes', {
+    method: 'POST', body: JSON.stringify({ noteId: id, version: original.sha, subjectSlug: subject, content: 'Extra' }),
+  }));
+  for (let i = 0; i < 2; i++) {
+    const response = await send();
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).version, current.sha);
+  }
+  assert.equal(current.answer, 'Original\n\nExtra');
+  current = { ...current, answer: 'Independently edited\n\nExtra' };
+  assert.equal((await send()).status, 409);
+  assert.equal(writes, 1);
+});

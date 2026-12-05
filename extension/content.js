@@ -647,7 +647,7 @@
   let notePickerRequest = 0;
   let listedNotes = new Map();
   let pickerBusy = false;
-  async function loadNotes(reset = true) {
+  async function loadNotes(reset = true, background = false) {
     const subject = subjectSelect.value;
     const request = ++notePickerRequest;
     notePicker.hidden = !subject;
@@ -679,7 +679,7 @@
       }
       noteMore.hidden = result.hasMore !== true;
     } catch (error) {
-      if (request === notePickerRequest) setStatus(error.message || 'Could not load recent Notes.', true);
+      if (request === notePickerRequest && !background) setStatus(error.message || 'Could not load recent Notes.', true);
     } finally {
       if (request === notePickerRequest) {
         pickerBusy = false;
@@ -854,7 +854,7 @@
         if (!note.value.trim()) draftLessonKey = '';
         pendingLessonTimestamp = null;
         setStatus('Saved lesson Note “' + result.title + '”.' + (timestampUnavailable ? ' Playback time unavailable; video source saved.' : ''));
-        void loadNotes();
+        void loadNotes(true, true);
       } catch (error) { setStatus(error.message + ' Your text remains in the editor. Reopen Lesson Note before retrying.', true); }
       finally { savingCapture = false; updateNoteButton(); if (currentLessonKey() !== lessonPageKey) void syncLessonDestination(); }
       return;
@@ -880,7 +880,7 @@
           subjectSlug: submittedSubject, noteId: selectedNote.id,
           version: selectedNote.version, content: submittedContent,
         });
-        if (result.confirmed !== true || result.id !== selectedNote.id)
+        if (result.confirmed !== true || result.id !== selectedNote.id || !result.version)
           throw new Error('Append was not confirmed. Refresh before retrying.');
         pendingSavedUpdate = null;
         pendingVaultCapture = null;
@@ -896,7 +896,7 @@
         }
         setStatus('Appended to “' + result.title + '”.' +
           (note.value ? ' Newer edits remain here; select the Note again after reviewing them.' : ''));
-        void loadNotes();
+        selectedNote.version = result.version;
         return;
       }
       if (submittedToVault) {
@@ -971,7 +971,7 @@
         : result.destination === 'notes'
           ? 'Saved “' + result.title + '” to ' + result.subject + ' in Notes.'
           : 'Saved “' + result.title + '” to Quick Notes.';
-      if (submittedSubject) void loadNotes();
+      if (submittedSubject) void loadNotes(true, true);
       setStatus(confirmation + (unchanged ? ''
         : submittedToVault && submittedSubject && subjectSelect.value === submittedSubject
           ? ' Newer edits are still here; press Save again to update the same Note.'

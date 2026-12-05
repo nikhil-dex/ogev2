@@ -49,16 +49,32 @@ async function notifyWorkspaceChanged(origin, path, options) {
 }
 async function apiRequest(path, options = {}) {
   const { origin, token } = await getConnection();
-  const response = await fetch(origin + path, {
-    ...options,
-    cache: 'no-store',
-    redirect: 'error',
+  const recoverable = path === '/api/extension/vault-note' ||
+    path === '/api/extension/vault-quick-note' ||
+    (path === '/api/extension/notes' && /^[a-f0-9]{40}$/i.test(JSON.parse(options.body).version));
+  const init = {
+    ...options, cache: 'no-store', redirect: 'error',
     headers: { Authorization: 'Bearer ' + token, ...(options.body ? { 'Content-Type': 'application/json' } : {}) },
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || 'OgeNotes could not complete this request.');
-  await notifyWorkspaceChanged(origin, path, options).catch(() => {});
-  return data;
+  };
+  // Only replay writes with a stable capture ID or an exact base revision.
+  for (let attempt = 0; ; attempt++) {
+    let response, data;
+    try {
+      response = await fetch(origin + path, init);
+      data = await response.json();
+    } catch (error) {
+      if (recoverable && attempt === 0 && (!response || response.ok || response.status >= 500)) continue;
+      if (recoverable) throw new Error('Save could not be confirmed. Check your connection and retry the same note.');
+      throw error;
+    }
+    if (recoverable && attempt === 0 && (response.status >= 500 || (response.ok && data?.confirmed !== true))) continue;
+    if (!response.ok) {
+      const reason = data?.error || 'OgeNotes could not complete this request.';
+      throw new Error(attempt ? 'The first save response was inconclusive. ' + reason : reason);
+    }
+    void notifyWorkspaceChanged(origin, path, options).catch(() => {});
+    return data;
+  }
 }
 function validWebsiteUrl(value) {
   if (typeof value !== 'string' || value.length > 2048) return false;
@@ -134,7 +150,7 @@ async function handleAction(message, sender) {
         content: message.content, captureId: message.captureId,
       }),
     });
-    if (data.confirmed !== true || data.destination !== 'quick-notes' ||
+    if (data.id !== message.captureId || data.confirmed !== true || data.destination !== 'quick-notes' ||
         !/^[a-f0-9]{40}$/i.test(data.sha || ''))
       throw new Error('Quick Note Save was not confirmed. Keep your editor copy.');
     return { id: data.id, sha: data.sha, title: data.title,
@@ -163,7 +179,7 @@ async function handleAction(message, sender) {
         ...(updating ? { sha: message.sha } : {}),
       }),
     });
-    if (data.confirmed !== true || data.destination !== 'vault')
+    if (data.id !== message.captureId || data.confirmed !== true || data.destination !== 'vault')
       throw new Error('GitHub Save was not confirmed. Keep your editor copy.');
     if (!/^[a-f0-9]{40}$/i.test(data.sha || ''))
       throw new Error('GitHub Save returned no revision. Your editor copy is retained.');
