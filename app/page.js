@@ -1,4 +1,7 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
+import { calendarWidget } from '../lib/calendar-widget.js';
+import { ownerMutationFilter } from '../lib/active-owner-mutation.js';
 import SiteFooter from './components/site-footer';
 import { auth } from '../auth.js';
 import { hasActiveExtensionToken } from '../lib/extension-token.js';
@@ -6,6 +9,7 @@ import { getDatabase } from '../lib/mongodb.js';
 import { redirect } from 'next/navigation';
 import ThemeToggle from './components/theme-toggle';
 import SiteNavbar from './components/site-navbar';
+import CalendarStrip from './components/calendar-strip';
 import HomeNewsFeed from './components/home-news-feed';
 import EnglishWordExplainer from './components/english-word-explainer';
 import HomeDashboard from './components/home-dashboard';
@@ -25,11 +29,18 @@ const modules = [
 
 export const dynamic = 'force-dynamic';
 
+async function HomeCalendar({ db, ownerId, saveDays }) {
+  let data = null;
+  try { data = await calendarWidget(db, ownerId, saveDays); }
+  catch (error) { console.error('Home calendar unavailable:', error?.name); }
+  return <CalendarStrip data={data} />;
+}
+
 export default async function HomePage() {
   const session = await auth();
   if (!session?.user?.id) redirect('/register');
   const db = await getDatabase();
-  const account = await db.collection('users').findOne({ googleSub: session.user.id }, { projection: { onboardingComplete: 1, vault: 1, notesStorage: 1, homeModules: 1, optionalFeatures: 1, extensionTokenHash: 1, extensionTokenExpiresAt: 1 } });
+  const account = await db.collection('users').findOne(ownerMutationFilter(session.user.id, { sessionVersion: session.user.sessionVersion }), { projection: { onboardingComplete: 1, vault: 1, notesStorage: 1, homeModules: 1, calendarSaveDays: 1, optionalFeatures: 1, extensionTokenHash: 1, extensionTokenExpiresAt: 1 } });
   if (!account?.onboardingComplete) redirect('/onboarding');
   // Once GitHub Notes is enabled for a connected owner, the main Notes card
   // should open the actual GitHub-backed editor, not the older MongoDB UI.
@@ -56,6 +67,7 @@ export default async function HomePage() {
   // GitHub Vault does not use the legacy MongoDB revision queue or history pages.
   // Per-note GitHub history is accessible within Vault Notes instead.
   const visibleModules = [
+    { number: '11', group: 'PLAN', title: 'Study Calendar', description: 'See your study days, exams and upcoming deadlines.', href: '/calendar', icon: '▦' },
     ...(account.notesStorage === 'github' && filesReady ? [{
       number: '00', group: 'PERSONAL', title: 'Custom Pages',
       description: 'Open HTML pages, PDFs and images from your own private GitHub Vault.',
@@ -97,6 +109,9 @@ export default async function HomePage() {
     <main className={`shell hub-shell oge-shell${!showNews && !showDictionary ? ' oge-home-no-extras' : ''}`}>
       <SiteNavbar notesHref={notesHref} showNews={showNews} actions={<><Link className="oge-signin" href="/settings">Settings <span aria-hidden="true">↗</span></Link><ThemeToggle /></>} />
 
+      {homeModuleVisible(homeModules, 'calendar') && <Suspense fallback={<CalendarStrip loading />}>
+        <HomeCalendar db={db} ownerId={session.user.id} saveDays={account.calendarSaveDays} />
+      </Suspense>}
       {showNews && <HomeNewsFeed />}
 
       {showDictionary && <EnglishWordExplainer />}

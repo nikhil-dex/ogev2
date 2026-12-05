@@ -5,8 +5,8 @@ import { getDatabase } from '../../lib/mongodb.js';
 import { redirect } from 'next/navigation';
 import { saveNewsInterests } from '../onboarding/actions.js';
 import { NEWS_TOPICS } from '../../lib/news-topics.js';
-import { HOME_MODULES, parseHomeModules } from '../../lib/home-modules.js';
-import { saveHomeModules } from './module-actions.js';
+import { parseHomeModules } from '../../lib/home-modules.js';
+import HomeModuleForm from './home-module-form.js';
 import { OPTIONAL_FEATURES, optionalFeatureEnabled } from '../../lib/optional-features.js';
 import { saveOptionalFeatures } from './feature-actions.js';
 import { vaultConfigured } from '../../lib/oge-vault-github.js';
@@ -77,19 +77,7 @@ export default async function SettingsPage() {
               <div><span className="oge-section-kicker">02 · PERSONALIZATION</span><h2 id="homepage-modules-heading">Customize homepage</h2></div>
             </div>
             <p className="oge-settings-description">Show only the modules you want to see. Hidden modules remain available elsewhere when your account supports them. Your choices sync across devices.</p>
-            <form action={saveHomeModules} className="oge-interest-form oge-settings-interest-form">
-              <div className="oge-interest-grid oge-home-module-grid">
-                {HOME_MODULES.map((module) => (
-                  <label key={module.id} className="oge-interest-option oge-home-module-option">
-                    <input type="checkbox" name="homeModule" value={module.id}
-                      defaultChecked={parseHomeModules(user.homeModules)?.includes(module.id) ?? true} />
-                    <span><strong>{module.label}</strong><small>{module.description}</small></span>
-                  </label>
-                ))}
-              </div>
-              <p className="oge-onboarding-description">Uncheck all modules for a minimal workspace. Home, Settings, and navigation remain accessible.</p>
-              <div className="oge-settings-form-actions"><button className="oge-google-button" type="submit">Save homepage modules →</button></div>
-            </form>
+            <HomeModuleForm initialModules={parseHomeModules(user.homeModules)} />
           </section>
 
           <section className="oge-settings-card" id="optional-features" aria-labelledby="optional-features-heading">

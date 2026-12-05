@@ -66,6 +66,7 @@ function WorkspaceDock({ pathname }) {
   const more = [
     ...(config?.quickNotes ? [['Quick Notes', '/quick-notes']] : []),
     ...(config?.airnotes ? [['AirNotes', '/airnotes']] : []),
+    ...(config?.calendar ? [['Study Calendar', '/calendar']] : []),
     ...(config?.tracks ? [['Learning Tracks', '/learning-tracks']] : []),
     ...(config?.historyHref ? [['Note History', config.historyHref]] : []),
     ...(config?.files ? [['My Files', '/files']] : []),

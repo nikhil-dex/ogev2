@@ -38,7 +38,7 @@ test('onboarding and Settings persist module choices via owner-scoped actions', 
   const onboarding = await read('../app/onboarding/actions.js');
   const settings = await read('../app/settings/module-actions.js');
   const home = await read('../app/page.js');
-  const settingsPage = await read('../app/settings/page.js');
+  const settingsPage = await read('../app/settings/home-module-form.js');
   const dashboard = await read('../app/components/home-dashboard.js');
   assert.match(onboarding, /validateHomeModules\(selectedModules\)/);
   assert.match(onboarding, /homeModules: selectedModules/);

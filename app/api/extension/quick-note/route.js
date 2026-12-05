@@ -1,3 +1,4 @@
+import { markCalendarSave } from '../../../../lib/calendar-activity.js';
 import { randomUUID } from 'node:crypto';
 import { hashExtensionToken } from '../../../../lib/extension-token.js';
 import { getDatabase } from '../../../../lib/mongodb.js';
@@ -102,6 +103,7 @@ export async function POST(request) {
           favorite: false, createdAt: now, updatedAt: now, revisions: [],
         };
         const result = await db.collection('notes').insertOne(note, { session });
+        await markCalendarSave(db, { googleSub: user.googleSub }, { session });
         return json({ id: String(result.insertedId), title: heading, destination: 'notes', subject: subject.name }, 201);
       }
       const note = {
@@ -109,6 +111,7 @@ export async function POST(request) {
         title: quickNoteTitle(content), createdAt: now, updatedAt: now,
       };
       await db.collection('quickNotes').insertOne(note, { session });
+      await markCalendarSave(db, { googleSub: user.googleSub }, { session });
       return json({ id: note._id, title: note.title, destination: 'quick-notes', createdAt: now }, 201);
     }, { extensionTokenHash: tokenHash });
   } catch (error) {

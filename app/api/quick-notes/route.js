@@ -1,3 +1,4 @@
+import { markCalendarSave } from '../../../lib/calendar-activity.js';
 import { randomUUID } from 'node:crypto';
 import { withActiveOwnerMutation } from '../../../lib/active-owner-mutation.js';
 import { inspectLegacyCutoverForOwner, legacyCutoverBlockedResponse } from '../../../lib/oge-vault-cutover-guard.js';
@@ -68,6 +69,7 @@ export async function POST(request) {
       const now = new Date();
       const note = { _id: randomUUID(), ownerId: ctx.ownerId, content, title: quickNoteTitle(content), createdAt: now, updatedAt: now };
       await ctx.db.collection('quickNotes').insertOne(note, { session });
+      await markCalendarSave(ctx.db, { googleSub: ctx.ownerId }, { session });
       return json({ id: note._id, content, title: note.title, createdAt: now, updatedAt: now }, 201);
     }, { sessionVersion: ctx.sessionVersion });
   } catch (error) {
@@ -106,6 +108,7 @@ export async function PUT(request) {
         { returnDocument: 'after', includeResultMetadata: false, session },
       );
       if (!result) return json({ error: 'Quick Note not found.' }, 404);
+      await markCalendarSave(ctx.db, { googleSub: ctx.ownerId }, { session });
       return json({ id: String(result._id), content: result.content, title: result.title, createdAt: result.createdAt, updatedAt: result.updatedAt });
     }, { sessionVersion: ctx.sessionVersion });
   } catch (error) {

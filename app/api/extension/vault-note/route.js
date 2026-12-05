@@ -86,10 +86,13 @@ async function saveExtensionNote(request, updateExisting) {
         existing.subjectId === note.subjectId &&
         existing.heading === note.heading &&
         existing.answer === note.answer;
-      const receipt = (saved, recovered = false) => json({
-        id, sha: saved.sha, title: saved.heading, subject: subject.name,
-        destination: 'vault', confirmed: true, alreadySaved: recovered,
-      });
+      const receipt = async (saved, recovered = false) => {
+        if (recovered) await client.recordSave?.(saved.updatedAt);
+        return json({
+          id, sha: saved.sha, title: saved.heading, subject: subject.name,
+          destination: 'vault', confirmed: true, alreadySaved: recovered,
+        });
+      };
       // A response can be lost after the UPDATE commit. Retrying the same
       // text must confirm that saved revision, never create a new Note.
       if (matches(previous)) return receipt(previous, true);
@@ -116,6 +119,7 @@ async function saveExtensionNote(request, updateExisting) {
             existing.favorite !== false ||
             existing.tags.length !== 0)
           return json({ error: 'A different Note already uses this capture. Start a new capture.' }, 409);
+        await client.recordSave?.(existing.updatedAt);
         return json({
           id, sha: existing.sha, title: existing.heading, subject: subject.name,
           destination: 'vault', confirmed: true, alreadySaved: true,

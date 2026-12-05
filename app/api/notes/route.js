@@ -1,3 +1,4 @@
+import { markCalendarSave } from '../../../lib/calendar-activity.js';
 import { auth } from '../../../auth.js';
 import { getDatabase } from '../../../lib/mongodb.js';
 import { checkOwnerMutationLimit, rateLimitResponse } from '../../../lib/rate-limit.js';
@@ -71,6 +72,7 @@ export async function POST(request) {
       const now = new Date();
       const note = { ownerId: ctx.ownerId, subjectSlug, heading, answer, tags, favorite: false, pinned: false, createdAt: now, updatedAt: now, revisions: [] };
       await ctx.db.collection('notes').insertOne(note, { session });
+      await markCalendarSave(ctx.db, { googleSub: ctx.ownerId }, { session });
       return json({ id: String(note._id), subjectSlug, heading, answer, tags, favorite: false, pinned: false, createdAt: now, updatedAt: now }, 201);
     }, { sessionVersion: ctx.sessionVersion });
   } catch (error) {
@@ -113,6 +115,7 @@ export async function PUT(request) {
         { returnDocument: 'after', projection: { ownerId: 0 }, session },
       );
       if (!result) return json({ error: 'Note not found.' }, 404);
+      await markCalendarSave(ctx.db, { googleSub: ctx.ownerId }, { session });
       return json({ id: String(result._id), subjectSlug: result.subjectSlug, heading: result.heading, answer: result.answer, tags: result.tags || [], favorite: Boolean(result.favorite), createdAt: result.createdAt, updatedAt: result.updatedAt });
     }, { sessionVersion: ctx.sessionVersion });
   } catch (error) {
