@@ -24,7 +24,7 @@ async function calendar(request) {
         { projection: { calendarSaveDays: 1 } });
       if (!account) return json({ error: 'Sign in again.' }, 401);
       const events = await reminders.find({ ownerId, date: { $gte: year + '-01-01', $lte: year + '-12-31' } },
-        { projection: { title: 1, date: 1, type: 1, version: 1 } }).sort({ date: 1, title: 1 }).toArray();
+        { projection: { title: 1, date: 1, type: 1, customLabel: 1, version: 1 } }).sort({ date: 1, title: 1 }).toArray();
       const cutoff = calendarToday(new Date(Date.now() - 730 * 86400000));
       return json({ events, days: (account.calendarSaveDays || []).filter(day => day.startsWith(year + '-') && day >= cutoff) });
     }
@@ -37,6 +37,8 @@ async function calendar(request) {
     const create = request.method === 'POST';
     const remove = request.method === 'DELETE';
     const fields = remove ? null : reminderFields(data);
+    if (!remove && data.type === 'custom' && (typeof data.customLabel !== 'string' || !data.customLabel.trim() || data.customLabel.trim().length > 60))
+      return json({ error: 'Enter a custom category of 1–60 characters.' }, 400);
     if (!remove && !fields) return json({ error: 'Enter a real date, a category and a title of up to 160 characters.' }, 400);
     if (!create && (!Number.isSafeInteger(data.version) || data.version < 1))
       return json({ error: 'Reload this reminder before editing.' }, 400);
@@ -44,7 +46,7 @@ async function calendar(request) {
       const filter = { ownerId, _id: data.id };
       if (create) {
         const existing = await reminders.findOne(filter, { session });
-        if (existing) return existing.date === fields.date && existing.title === fields.title && existing.type === fields.type
+        if (existing) return existing.date === fields.date && existing.title === fields.title && existing.type === fields.type && (existing.customLabel ?? null) === fields.customLabel
           ? json({ saved: true }) : json({ error: 'This reminder already exists. Refresh your calendar.' }, 409);
       }
       const versioned = { ...filter, version: data.version };

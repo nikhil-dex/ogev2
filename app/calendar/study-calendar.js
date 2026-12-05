@@ -1,14 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { calendarTypes, yearCells } from '../../lib/study-calendar.js';
+import { calendarTypes, categoryLabel, monthCells } from '../../lib/study-calendar.js';
 import styles from './study-calendar.module.css';
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const monthName = new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' });
 const fullDate = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const instant = date => new Date(date + 'T00:00:00Z');
-const blank = date => ({ id: null, date, type: 'exam', title: '', version: null });
+const blank = date => ({ id: null, date, type: 'exam', title: '', customLabel: '', version: null });
 
 async function request(url, options) {
   const response = await fetch(url, { cache: 'no-store', ...options });
@@ -52,8 +52,6 @@ export default function StudyCalendar({ today }) {
     if (!byDay.has(event.date)) byDay.set(event.date, []);
     byDay.get(event.date).push(event);
   }
-  const cells = yearCells(year);
-  const weeks = Math.ceil(cells.length / 7);
   function choose(date) {
     setSelected(date); setYear(Number(date.slice(0, 4))); setForm(blank(date)); setError('');
   }
@@ -80,23 +78,28 @@ export default function StudyCalendar({ today }) {
     </div></header>
     <div className={styles.legend}>{Object.entries({ saved: 'Notes saved', ...calendarTypes }).map(([type, label]) =>
       <span key={type}><i className={styles[type]} />{label}</span>)}</div>
-    <div ref={scroller} className={styles.scroll}><div className={styles.grid} style={{gridTemplateColumns: '3em repeat(' + weeks + ', 2.15em)'}}>
+    <div ref={scroller} className={styles.scroll}><div className={styles.grid}>
       {weekdays.map((day, i) => <span className={styles.weekday} key={day} style={{gridRow: i + 2, gridColumn: 1}}>{day}</span>)}
-      {cells.map((date, i) => {
-        if (!date) return null;
-        const time = instant(date), d = time.getUTCDate(), col = Math.floor(i / 7) + 2;
-        const deadlines = byDay.get(date) || [];
-        const types = [...new Set(deadlines.map(event => event.type))];
-        const detail = [fullDate.format(time), ...(days.has(date) ? ['Notes saved'] : []),
-          ...deadlines.map(event => calendarTypes[event.type] + ' · ' + event.title)].join('\n');
-        return <div key={date} className={styles.cellGroup}>
-          {d === 1 && <strong className={styles.month} style={{gridColumn: col, gridRow: 1}}>{monthName.format(time)}</strong>}
-          <button type="button" disabled={busy} aria-label={detail} title={detail} aria-pressed={date === selected}
-            aria-current={date === today ? 'date' : undefined}
-            className={styles.cell + (days.has(date) ? ' ' + styles.activeDay : '')}
-            style={{gridColumn: col, gridRow: (i % 7) + 2}} onClick={() => choose(date)}>
-            {d}<span className={styles.dots}>{types.map(type => <i key={type} className={styles[type]} />)}</span>
-          </button></div>;
+      {Array.from({ length: 12 }, (_, month) => {
+        const cells = monthCells(year, month);
+        return <div className={styles.monthGroup} key={month} style={{ gridColumn: month + 2,
+          gridTemplateColumns: 'repeat(' + Math.ceil(cells.length / 7) + ', 2.15em)' }}>
+          <strong className={styles.month}>{monthName.format(Date.UTC(year, month, 1))}</strong>
+          {cells.map((date, i) => {
+            if (!date) return null;
+            const time = instant(date), d = time.getUTCDate(), col = Math.floor(i / 7) + 1;
+            const deadlines = byDay.get(date) || [];
+            const types = [...new Set(deadlines.map(event => event.type))];
+            const detail = [fullDate.format(time), ...(days.has(date) ? ['Notes saved'] : []),
+              ...deadlines.map(event => categoryLabel(event) + ' · ' + event.title)].join('\n');
+            return <button key={date} type="button" disabled={busy} aria-label={detail} title={detail} aria-pressed={date === selected}
+                aria-current={date === today ? 'date' : undefined}
+                className={styles.cell + (days.has(date) ? ' ' + styles.activeDay : '')}
+                style={{gridColumn: col, gridRow: (i % 7) + 2}} onClick={() => choose(date)}>
+                {d}<span className={styles.dots}>{types.map(type => <i key={type} className={styles[type]} />)}</span>
+              </button>;
+          })}
+        </div>;
       })}
     </div></div>
     <p className={styles.hint}>Study days use India time. Hover over a date for details or select it to plan.</p>
@@ -106,7 +109,7 @@ export default function StudyCalendar({ today }) {
       {days.has(selected) && <p>● Notes saved</p>}
       {loaded && !byDay.has(selected) && <p>No reminders for this day.</p>}
       {(byDay.get(selected) || []).map(event => <div className={styles.item} key={event._id}>
-        <div><small>{calendarTypes[event.type]}</small><strong>{event.title}</strong></div>
+        <div><small>{categoryLabel(event)}</small><strong>{event.title}</strong></div>
         <button disabled={busy} onClick={() => setForm({ ...event, id: event._id })}>Edit</button>
         <button disabled={busy} onClick={() => { if (window.confirm('Delete “' + event.title + '”?')) void mutate('DELETE', { ...event, id: event._id }); }}>Delete</button>
       </div>)}
@@ -114,6 +117,8 @@ export default function StudyCalendar({ today }) {
         <label>Title<input required maxLength={160} value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} /></label>
         <label>Category<select value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}>
           {Object.entries(calendarTypes).map(([type, label]) => <option key={type} value={type}>{label}</option>)}</select></label>
+        {form.type === 'custom' && <label>Category name<input required maxLength={60} value={form.customLabel || ''}
+          placeholder="e.g. Lab practical" onChange={e => setForm({ ...form, customLabel: e.target.value })}/></label>}
         <label>Date<input required type="date" min="2000-01-01" max="2099-12-31" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })}/></label>
         <button disabled={busy || !loaded}>{busy ? 'Saving…' : form.version ? 'Save changes' : 'Add reminder'}</button>
         {form.version && <button type="button" disabled={busy} onClick={() => setForm(blank(selected))}>Cancel</button>}
@@ -121,7 +126,7 @@ export default function StudyCalendar({ today }) {
       <section><h2>Upcoming in {year}</h2>
         {loaded && !events.some(e => e.date >= today) && <p>No upcoming reminders this year.</p>}
         {events.filter(e => e.date >= today).map(e => <button className={styles.agenda} disabled={busy} key={e._id} onClick={() => choose(e.date)}>
-          <i className={styles[e.type]} /><span><small>{e.date} · {calendarTypes[e.type]}</small><strong>{e.title}</strong></span></button>)}
+          <i className={styles[e.type]} /><span><small>{e.date} · {categoryLabel(e)}</small><strong>{e.title}</strong></span></button>)}
       </section></div>
   </section>;
 }

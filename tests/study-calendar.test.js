@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calendarToday, reminderFields, yearCells } from '../lib/study-calendar.js';
+import { calendarToday, reminderFields, monthCells, categoryLabel } from '../lib/study-calendar.js';
 
 test('calendar days start at Indian midnight and year grid aligns Mondays', () => {
   assert.equal(calendarToday(new Date('2026-12-31T18:30:00Z')), '2027-01-01');
-  const days = yearCells(2024);
+  const days = Array.from({ length: 12 }, (_, month) => monthCells(2024, month)).flat().filter(Boolean);
   assert.equal(days[0], '2024-01-01');
   assert.equal(days.length, 366);
-  assert.equal(yearCells(2023)[6], '2023-01-01');
+  assert.equal(monthCells(2023, 0)[6], '2023-01-01');
   assert.equal(days.at(-1), '2024-12-31');
 });
 
@@ -16,4 +16,23 @@ test('reminder fields require real date-only values and supported categories', (
   assert.equal(reminderFields(reminder).title, 'ML assessment');
   for (const bad of [{ date:'2027-02-29' }, { date:'2026-12-00' }, { type:'constructor' }, { title:' ' }])
     assert.equal(reminderFields({ ...reminder, ...bad }), null);
+});
+
+test('custom category survives serialization and can be switched back to a preset', () => {
+  const event = { date:'2028-02-29', title:'Bring record book', type:'custom', customLabel:' Lab practical ' };
+  assert.equal(categoryLabel(reminderFields(event)), 'Lab practical');
+  assert.equal(reminderFields({ ...event, type:'exam' }).customLabel, null);
+  assert.equal(reminderFields({ ...event, customLabel:'  ' }), null);
+  assert.equal(reminderFields({ ...event, customLabel:'x'.repeat(61) }), null);
+});
+
+test('calendar reminder mutations reach the shared MongoDB rate limiter', async () => {
+  const { checkOwnerMutationLimit } = await import('../lib/rate-limit.js');
+  let calls = 0;
+  const db = { collection(name) {
+    assert.equal(name, 'rateLimitBuckets');
+    return { async findOneAndUpdate() { calls++; return { count:1 }; } };
+  } };
+  assert.equal((await checkOwnerMutationLimit(db, 'test-owner', 'calendar')).allowed, true);
+  assert.equal(calls, 1);
 });
