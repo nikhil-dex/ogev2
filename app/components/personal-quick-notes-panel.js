@@ -4,7 +4,7 @@ import { sessionFetch } from '../../lib/session-api-cache.js';
 
 import Link from 'next/link';
 
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import SiteNavbar from './site-navbar';
 
@@ -23,6 +23,23 @@ function formatDate(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'Recently edited';
   return date.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+function AirNoteDialog({ className, labelledBy, onDismiss, children }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+
+  return (
+    <dialog ref={ref} className={'airnote-dialog ' + className} aria-labelledby={labelledBy}
+      onCancel={(event) => { event.preventDefault(); onDismiss(); }}
+      onMouseDown={(event) => { if (event.target === event.currentTarget) onDismiss(); }}>
+      {children}
+    </dialog>
+  );
 }
 
 function AirNoteLibraryCard({ note, index, onOpen, onDelete }) {
@@ -311,8 +328,8 @@ export default function PersonalQuickNotesPanel({ fullPage = false, apiPath = '/
       {fullPage && typeof document !== 'undefined' && createPortal(
         <>
         {fullPage && openedNote && (
-          <div className="reader-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpenedNote(null); }}>
-            <article className="reader-panel airnote-reader-panel" role="dialog" aria-modal="true" aria-labelledby="airnote-reader-title">
+          <AirNoteDialog className="reader-backdrop" labelledBy="airnote-reader-title" onDismiss={() => setOpenedNote(null)}>
+            <article className="reader-panel airnote-reader-panel">
               <div className="reader-toolbar">
                 <div className="reader-pagination"><span className="reader-kicker">AIRNOTE</span></div>
                 <div className="reader-toolbar-actions">
@@ -327,11 +344,11 @@ export default function PersonalQuickNotesPanel({ fullPage = false, apiPath = '/
                 <div className="reader-answer airnote-reader-answer">{openedNote.content || 'This AirNote is empty. Select Edit to start writing.'}</div>
               </div>
             </article>
-          </div>
+          </AirNoteDialog>
         )}
         {fullPage && editingNote && (
-          <div className="modal-backdrop editor-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !editSaving) setEditingNote(null); }}>
-            <section className="dialog editor-dialog airnote-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="airnote-edit-title">
+          <AirNoteDialog className="modal-backdrop editor-backdrop" labelledBy="airnote-edit-title" onDismiss={() => !editSaving && setEditingNote(null)}>
+            <section className="dialog editor-dialog airnote-edit-dialog">
               <button className="close-button" onClick={() => !editSaving && setEditingNote(null)} aria-label="Close editor">×</button>
               <p className="eyebrow">AIRNOTES</p>
               <h2 id="airnote-edit-title">Edit AirNote<span className="period">.</span></h2>
@@ -343,7 +360,7 @@ export default function PersonalQuickNotesPanel({ fullPage = false, apiPath = '/
                 <button type="button" className="add-button" onClick={saveEditedNote} disabled={editSaving}>{editSaving ? 'Saving…' : 'Save changes'}</button>
               </div>
             </section>
-          </div>
+          </AirNoteDialog>
         )}
         </>,
         document.body,

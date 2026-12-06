@@ -1093,3 +1093,16 @@ html[data-theme="dark"] .oge-attachment-picker{background:#202b24;color:#e4ebe6}
 .oge-site-footer-links a:hover{text-decoration:underline;text-underline-offset:3px}
 .oge-site-footer a:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:2px}
 @media(max-width:540px){.oge-site-footer{justify-content:center;gap:3px 12px;margin-top:20px;padding:8px 0}.oge-site-footer-compact{margin-top:12px}.oge-site-footer-links{justify-content:center;gap:2px 12px}}
+
+/* The native AirNote dialog fills the viewport around the existing reader or editor. */
+dialog.airnote-dialog {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  color: inherit;
+}
+dialog.airnote-dialog::backdrop { background: transparent; }
