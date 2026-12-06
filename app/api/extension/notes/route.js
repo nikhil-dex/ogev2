@@ -95,7 +95,7 @@ export async function GET(request) {
     })), hasMore: slice.length > 5 });
   } catch (error) {
     if (error instanceof VaultGitHubError)
-      return json({ error: 'Could not read GitHub Notes. Reopen the selector and retry.' }, 503);
+      return json({ error: 'Could not load notes. Reopen the selector and retry.' }, 503);
     console.error('Extension Note picker failed:', error?.name);
     return json({ error: 'Could not load notes for this subject.' }, 503);
   }
@@ -123,7 +123,7 @@ export async function POST(request) {
     if (!selectedSubject) return json({ error: 'Subject no longer exists. Refresh the list.' }, 404);
     if (vaultCaptureAvailable(ctx.owner)) {
       if (!UUID.test(noteId) || !SHA.test(version))
-        return json({ error: 'Select an existing GitHub Note.' }, 400);
+        return json({ error: 'Select an existing note.' }, 400);
       const client = await getVaultNoteClient(ctx.db, {
         ownerId: ctx.owner.googleSub, sessionVersion: ctx.owner.sessionVersion ?? 0,
       });
@@ -197,9 +197,9 @@ export async function POST(request) {
     if (error instanceof VaultSubjectLockedError) return json({ error: error.message }, 409);
     if (error instanceof VaultGitHubError) {
       if (error.status === 404) return json({ error: 'The Note or its selected revision is unavailable.' }, 404);
-      if (error.status === 429) return json({ error: 'GitHub is rate limiting requests. Try again later.' }, 429);
-      if ([409, 422].includes(error.status)) return json({ error: 'GitHub reported a conflict. Review the Note before retrying.' }, 409);
-      return json({ error: 'GitHub could not confirm the append. Retry with the same text and Note selected.' }, 503);
+      if (error.status === 429) return json({ error: 'Too many requests. Try again later.' }, 429);
+      if ([409, 422].includes(error.status)) return json({ error: 'The note changed. Review the Note before retrying.' }, 409);
+      return json({ error: 'Could not confirm that the text was added. Retry with the same text and Note selected.' }, 503);
     }
     console.error('Extension Note append failed:', error?.name);
     return json({ error: 'Could not confirm append. Refresh before retrying to avoid duplicate text.' }, 503);

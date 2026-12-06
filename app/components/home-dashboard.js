@@ -162,7 +162,7 @@ export default function HomeDashboard({ vaultMode = false, notesHref = '/notes',
             <div className="home-dashboard-empty">
               <span aria-hidden="true">✎</span>
               <strong>{data.noteCount === null ? 'Notes are temporarily unavailable.' : 'Your next idea starts here.'}</strong>
-              <p>{data.noteCount === null ? 'Open Notes to view your saved GitHub Vault entries.' : 'Create your first note and it will show up here.'}</p>
+              <p>{data.noteCount === null ? 'Open Notes to view your saved notes.' : 'Create your first note and it will show up here.'}</p>
               <Link className="home-dashboard-action-link" href={notesHref}>Create a note <span aria-hidden="true">→</span></Link>
             </div>
           )}

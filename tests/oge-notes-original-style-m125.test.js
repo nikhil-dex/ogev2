@@ -28,7 +28,7 @@ test('M125 capture removes provider debug banners but retains Notes navigation a
   assert.match(page, /YOUR PERSONAL KNOWLEDGE BASE/);
   assert.doesNotMatch(capture, /Quick Capture → Vault|Encrypted draft revision:|Private GitHub on Save|No automatic GitHub pushes/);
   assert.match(capture, /Save note →/);
-  assert.match(capture, /Check GitHub Save \(read-only\)/);
+  assert.match(capture, /Check save status/);
   assert.match(capture, /role="alert"/);
   assert.match(capture, /href="\/vault\/notes"/);
 });

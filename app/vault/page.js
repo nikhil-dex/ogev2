@@ -28,7 +28,7 @@ const messages = {
   'vault-app-installation-required': 'Install the OgeNotes GitHub App on your personal account before connecting.',
   'vault-all-repositories-installation-required': 'For this first version, the GitHub App must be installed for all repositories so that the newly created private vault is accessible.',
   'vault-privacy-verification-failed': 'GitHub did not confirm a private repository owned by your account.',
-  'vault-setup-failed': 'GitHub vault setup could not be completed. Your existing notes are still in MongoDB.',
+  'vault-setup-failed': 'Setup could not finish. Try connecting again.',
 };
 
 export default async function VaultPage({ searchParams }) {
@@ -90,13 +90,13 @@ export default async function VaultPage({ searchParams }) {
       <SiteNavbar actions={<Link className="oge-signin" href="/profile">Back to Profile →</Link>} />
       <div className="oge-retro-workspace-ribbon" aria-hidden="true"><span>✳ OGE / YOUR PRIVATE ARCHIVE</span><span>GITHUB-BACKED STORAGE</span></div>
       <section className="oge-settings-hero">
-        <p className="oge-eyebrow"><span className="oge-status-dot" /> PRIVATE STORAGE · PHASE A</p>
+        <p className="oge-eyebrow"><span className="oge-status-dot" /> PRIVATE STORAGE</p>
         <h1>Oge Vault<span>.</span></h1>
         <span className="oge-retro-workspace-stamp" aria-hidden="true">✳<small>YOUR NOTES</small></span>
         <p>Keep your notes in your own private GitHub repository. Write, save, and find them from one workspace.</p>
       </section>
       {user.notesStorage === 'github' && !vault && (
-        <p className="oge-settings-note" role="status">You chose GitHub Vault during onboarding. Complete the connection below before writing Notes; Oge will not silently save them to MongoDB instead.</p>
+        <p className="oge-settings-note" role="status">Connect your GitHub account once to start saving notes.</p>
       )}
       <div className="oge-settings-card oge-vault-card">
         <div className="oge-settings-card-heading">
@@ -112,8 +112,8 @@ export default async function VaultPage({ searchParams }) {
             <p className="oge-settings-description">Connected to a private GitHub repository owned by <strong>{vault.githubLogin}</strong>.</p>
             <p className="oge-vault-repository"><span aria-hidden="true">▣</span> {vault.githubLogin}/{vault.repoName} <span>PRIVATE</span></p>
             <p className="oge-settings-note">{user.notesStorage === 'mongodb'
-              ? 'You selected MongoDB for your everyday Notes. This GitHub repository remains connected, but your Notes still use the MongoDB workspace until you explicitly change storage and review any migration.'
-              : 'Your Notes workspace saves committed Notes in your private GitHub repository. Quick Capture uses the same subjects and saves there when you press Save. Other legacy note features remain separate until migrated.'}</p>
+              ? 'Your notes are in your original workspace. Connecting GitHub keeps them there.'
+              : 'Open Notes to create a note or continue writing.'}</p>
             {/* The familiar Notes UI is the only everyday editing entrypoint.
                 Keep the older B3 preview out of the connected-user navigation. */}
             {previewEnabled && !mainPreviewEnabled &&
@@ -174,7 +174,7 @@ export default async function VaultPage({ searchParams }) {
           </>
         )}
       </div>
-      <p className="oge-vault-footnote">Connecting your GitHub Vault never moves, deletes or copies existing MongoDB Notes automatically. If you selected GitHub during onboarding, your Notes workspace becomes available after a successful connection and the GitHub Notes service is enabled.</p>
+      <p className="oge-vault-footnote">Connecting GitHub keeps notes from your original workspace in place.</p>
     </main>
   );
 }

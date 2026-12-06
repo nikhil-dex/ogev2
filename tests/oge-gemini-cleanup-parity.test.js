@@ -72,7 +72,7 @@ test('Notes editor holds Gemini suggestions for explicit Apply or Cancel in both
   assert.match(component, /Cancel suggestion/);
   assert.match(component, /Apply to draft/);
   assert.match(component, /disabled=\{stale\}/);
-  assert.match(page, /setDraftStatus\('Gemini suggestion applied to draft — press Save to commit'\)/);
+  assert.match(page, /setDraftStatus\('Gemini suggestion applied to draft — press Save to keep your changes'\)/);
   assert.doesNotMatch(page, /setHeading\(result\.heading\)/);
   assert.doesNotMatch(page, /setAnswer\(result\.answer\)/);
 });

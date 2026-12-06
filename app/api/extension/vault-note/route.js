@@ -97,7 +97,7 @@ async function saveExtensionNote(request, updateExisting) {
       // text must confirm that saved revision, never create a new Note.
       if (matches(previous)) return receipt(previous, true);
       if (previous.sha !== data.sha.toLowerCase())
-        return json({ error: 'This Note changed in GitHub. Open the saved Note to review edits before saving.' }, 409);
+        return json({ error: 'This note changed since you opened it. Open the saved Note to review edits before saving.' }, 409);
       try {
         const updatedNote = { ...note,
           favorite: previous.favorite, tags: previous.tags, pinned: previous.pinned };
@@ -152,6 +152,6 @@ async function saveExtensionNote(request, updateExisting) {
       return json({ error: error.message }, error.status === 401 ? 401 :
         error.status === 409 || error.status === 422 ? 409 : 503);
     console.error('Extension Vault Note Save failed:', error?.name);
-    return json({ error: 'GitHub Save could not be confirmed. Your extension note is still in the editor.' }, 503);
+    return json({ error: 'Could not confirm the save. Your extension note is still in the editor.' }, 503);
   }
 }

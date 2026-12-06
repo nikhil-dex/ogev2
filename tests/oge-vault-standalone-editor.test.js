@@ -129,7 +129,7 @@ test('M72 client uses AES-GCM draft API, explicit GitHub POST/PUT and read-only 
     /confirmation\?\.confirmed/,
     /confirmation\?\.cleared/,
     /No GitHub retry/,
-    /read-only; no retry/,
+    /Check save status/,
   ]) assert.match(src, guard);
   assert.doesNotMatch(src,
     /\/api\/quick-notes|\/api\/personal-quick-notes|\/api\/extension\/quick-note|Bearer |localStorage\.|collection\(/);

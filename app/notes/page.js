@@ -178,7 +178,7 @@ export default function NotesPage({
             setHeading(item.draft.heading);
             setAnswer(item.draft.answer);
             setTagsText(item.draft.tags.join(', '));
-            setDraftStatus('Recovered draft — press Save to commit');
+            setDraftStatus('Recovered draft — press Save to keep your changes');
           }
         }
       }
@@ -202,7 +202,7 @@ export default function NotesPage({
           setDraftStatus('Local draft recovered — Save when online');
         }
       } catch { /* Keep the editor available for a manual final Save. */ }
-      setHybridError('Server draft recovery unavailable. Browser drafts may be incomplete; Save to GitHub when possible.');
+      setHybridError('Server draft recovery unavailable. Browser drafts may be incomplete; save your note when possible.');
     } finally {
       if (generation === hybridGenerationRef.current) setHybridReady(true);
     }
@@ -236,9 +236,9 @@ export default function NotesPage({
         setHeading(recovered.heading);
         setAnswer(recovered.answer);
         setTagsText(recovered.tags.join(', '));
-        setDraftStatus('Recovered draft — press Save to commit');
+        setDraftStatus('Recovered draft — press Save to keep your changes');
       } else if (recovered && recovered.baseSha !== note.sha) {
-        setHybridError('Unsynced draft has a different GitHub revision. Preserve and review it before editing.');
+        setHybridError('Unsynced draft has a different saved version. Preserve and review it before editing.');
       }
     } catch (err) {
       if (generation !== hybridGenerationRef.current) return;
@@ -314,7 +314,7 @@ export default function NotesPage({
         responseJson(await sessionFetch(vaultMode ? notesApi + '?paged=true&limit=20' : notesApi, { cache: 'no-store' }, { stale: useStale, force: isVaultNoteId(linkId) })),
       ]);
       const noteList = vaultMode ? response.notes : response;
-      if (!Array.isArray(noteList)) throw new Error('Invalid GitHub notes response.');
+      if (!Array.isArray(noteList)) throw new Error('Invalid notes response.');
       if (epoch !== listReadEpoch.current) return;
       const missingRecentIds = recentIds.filter(id => id === linkId?.toLowerCase() || !noteList.some(note => note.id === id));
       // Render the list first on ordinary revisits; direct links still wait
@@ -362,7 +362,7 @@ export default function NotesPage({
           openedDeepLinkRef.current !== linkId.toLowerCase()) {
         // Could be a deleted Note, a revoked GitHub connection, or a
         // temporary provider read error; do not falsely claim deletion.
-        setError('Could not open the linked GitHub Note. Refresh or check your Vault connection.');
+        setError('Could not open the linked Note. Refresh or check your connection.');
       }
     } catch (err) {
       if (epoch !== listReadEpoch.current) return;
@@ -381,7 +381,7 @@ export default function NotesPage({
         setNextNotesCursor(null);
         setTotalVaultNotes(null);
         setOfflineReadOnly(true);
-        setError('Showing cached Notes. Save changes locally, then reconnect and review pending edits before syncing to GitHub.');
+        setError('Showing cached Notes. Save changes locally, then reconnect and review pending edits before syncing online.');
       } else {
         setError(err.message || 'Could not load your notes.');
       }
@@ -437,7 +437,7 @@ export default function NotesPage({
         notesApi + '?paged=true&limit=20&cursor=' + encodeURIComponent(nextNotesCursor),
         { cache: 'no-store' },
       ));
-      if (!Array.isArray(page.notes)) throw new Error('Invalid GitHub notes page.');
+      if (!Array.isArray(page.notes)) throw new Error('Invalid notes page.');
       setNotes((existing) => {
         const seen = new Set(existing.map((note) => note.id));
         return [...existing, ...page.notes.filter((note) => !seen.has(note.id))];
@@ -446,8 +446,8 @@ export default function NotesPage({
       setTotalVaultNotes(page.total);
     } catch (err) {
       setError(err.message === 'vault-page-stale'
-        ? 'GitHub notes changed while loading. Refresh the list after saving your draft.'
-        : err.message || 'Could not load more GitHub notes.');
+        ? 'notes changed while loading. Refresh the list after saving your draft.'
+        : err.message || 'Could not load more notes.');
     } finally {
       setLoadingMoreNotes(false);
     }
@@ -470,8 +470,8 @@ export default function NotesPage({
     searchScanRef.current = controller;
     setSearchScanBusy(true);
     setSearchScanStatus(pageTarget !== undefined ? 'Looking for more matching notes…' : subjectOnly
-      ? 'Finding older GitHub Notes for this subject…'
-      : 'Searching additional GitHub Notes…');
+      ? 'Finding older Notes for this subject…'
+      : 'Searching additional Notes…');
     setError('');
     try {
       const result = await loadVaultSearchPages({
@@ -511,8 +511,8 @@ export default function NotesPage({
           ? 'Search paused. You can continue from the next page.'
           : result.complete
             ? subjectOnly
-              ? 'All GitHub Notes checked. There are no older Notes for this subject.'
-              : 'All GitHub Notes loaded. Search now covers your full Vault.'
+              ? 'All Notes checked. There are no older Notes for this subject.'
+              : 'All Notes loaded. Search now covers all your notes.'
             : subjectOnly
               ? 'Checked ' + result.loaded + ' more Notes. Select Find older Notes again to continue.'
               : 'Loaded ' + result.loaded + ' more notes. Select Continue search to scan the rest.');
@@ -520,8 +520,8 @@ export default function NotesPage({
       if (searchScanRef.current !== controller || controller.signal.aborted) return;
       setSearchScanStatus('Search stopped at the last loaded page.');
       setError(err.message === 'vault-page-stale'
-        ? 'Your GitHub Notes changed while searching. Refresh your library to restart.'
-        : err.message || 'Could not load the remaining GitHub Notes.');
+        ? 'Your Notes changed while searching. Refresh your library to restart.'
+        : err.message || 'Could not load the remaining Notes.');
     } finally {
       if (searchScanRef.current === controller) {
         searchScanRef.current = null;
@@ -654,7 +654,7 @@ export default function NotesPage({
       });
       if (!found.cancelled && !controller.signal.aborted) {
         setLinkScan({ ...found, noteId: target.id });
-        setLinkScanProgress('Checked all ' + found.total + ' GitHub Notes.');
+        setLinkScanProgress('Checked all ' + found.total + ' Notes.');
       }
     } catch (err) {
       if (!controller.signal.aborted)
@@ -687,7 +687,7 @@ export default function NotesPage({
     setAnswer(geminiSuggestion.suggested.answer);
     setTagsText(geminiSuggestion.suggested.tagsText);
     setPreview(false);
-    setDraftStatus('Gemini suggestion applied to draft — press Save to commit');
+    setDraftStatus('Gemini suggestion applied to draft — press Save to keep your changes');
     setGeminiSuggestion(null);
   }
   const editorFeedback = noteEditorFeedback({
@@ -800,7 +800,7 @@ export default function NotesPage({
     if (saving || (hybridDrafts && !hybridReady)) return;
     const changed = hasUnsavedEditorChanges();
     if (changed &&
-        !window.confirm('Discard unsaved GitHub note edits? These changes have not been committed to your vault.')) return;
+        !window.confirm('Discard unsaved note edits? These changes will be lost.')) return;
     if (changed && vaultMode && !hybridDrafts) {
       try {
         window.localStorage.removeItem(hybridKey(editingId || newDraftId));
@@ -908,7 +908,7 @@ export default function NotesPage({
     }
     const current = notes.find((item) => item.id === editingId);
     if (editingId && !current?.sha) {
-      setError('Cannot queue this Note without its original GitHub revision.');
+      setError('Cannot queue this Note without its original saved version.');
       return false;
     }
     try {
@@ -930,7 +930,7 @@ export default function NotesPage({
       } catch { /* The queued localStorage copy is authoritative until GitHub sync. */ }
       setError('');
       setDraftStatus('Saved locally — review and sync when online');
-      setMessage('Note saved to this browser. Review the pending offline edit before syncing to GitHub.');
+      setMessage('Note saved to this browser. Review the pending offline edit before syncing online.');
       hybridGenerationRef.current += 1;
       setNoteDialog(false);
       setPreview(false);
@@ -981,7 +981,7 @@ export default function NotesPage({
           setDraftStatus('Draft pending');
         }
       }
-      if (vaultMode && editingId && !current?.sha) throw new Error('GitHub revision is missing. Refresh notes and try again.');
+      if (vaultMode && editingId && !current?.sha) throw new Error('saved version is missing. Refresh notes and try again.');
       // Only this submitted, immutable draft revision may be confirmed after a
       // lost Save response. Never use the potentially newer revision later.
       if (hybridDrafts && vaultMode && draftNoteId && hybridRevisionRef.current >= 1)
@@ -1044,11 +1044,11 @@ export default function NotesPage({
         // On the next autosave the draft's baseSha corresponds to this
         // confirmed GitHub Note rather than the old create intent.
         setDraftStatus(cleanup.cleared
-          ? 'Newer edits pending — earlier revision saved to GitHub'
-          : 'GitHub saved — previous draft cleanup pending; newer edits retained');
+          ? 'Newer edits pending — earlier revision saved'
+          : 'Note saved — previous draft cleanup pending; newer edits retained');
         setMessage(cleanup.cleared
-          ? 'The earlier version was saved to GitHub. Your newer text is still here; press Save again to update the same Note.'
-          : 'The earlier version was saved to GitHub. Your newer text is intact; draft cleanup could not be confirmed.');
+          ? 'The earlier version was saved. Your newer text is still here; press Save again to update the same Note.'
+          : 'The earlier version was saved. Your newer text is intact; draft cleanup could not be confirmed.');
         return;
       }
       if (hybridDrafts && draftNoteId) {
@@ -1076,14 +1076,14 @@ export default function NotesPage({
               }),
             }));
           } catch {
-            setDraftStatus('GitHub saved — draft cleanup pending');
-            setMessage('GitHub saved this version. Draft cleanup could not be confirmed. Your editor remains open so you can review it.');
+            setDraftStatus('Note saved — draft cleanup pending');
+            setMessage('This version was saved. Draft cleanup could not be confirmed. Your editor remains open so you can review it.');
             return;
           }
         }
         if (cleaned?.confirmed !== true || cleaned.cleared !== true) {
-          setDraftStatus('GitHub saved — newer draft retained');
-          setMessage('GitHub saved the submitted version, but a temporary draft remains. Review it before closing.');
+          setDraftStatus('Note saved — newer draft retained');
+          setMessage('Your submitted version was saved, but a temporary draft remains. Review it before closing.');
           return;
         }
         // Do not clear a browser recovery copy that differs from the
@@ -1106,8 +1106,8 @@ export default function NotesPage({
         } catch { safeLocalCopy = false; }
         if (!safeLocalCopy ||
             JSON.stringify(liveEditorRef.current) !== submittedEditor) {
-          setDraftStatus('GitHub saved — newer browser draft retained');
-          setMessage('GitHub saved the submitted version. The browser draft differs; review it before closing.');
+          setDraftStatus('Note saved — newer browser draft retained');
+          setMessage('Your submitted version was saved. The browser draft differs; review it before closing.');
           return;
         }
         if (hasLocalCopy) window.sessionStorage.removeItem(draftKeyName);
@@ -1118,8 +1118,8 @@ export default function NotesPage({
       // An edit that raced with confirmed cleanup must remain in the open
       // editor. Never close over new text just because an older Save worked.
       if (hybridDrafts && JSON.stringify(liveEditorRef.current) !== submittedEditor) {
-        setDraftStatus('Newer edits pending — earlier revision saved to GitHub');
-        setMessage('GitHub saved the submitted version. New edits remain in the editor.');
+        setDraftStatus('Newer edits pending — earlier revision saved');
+        setMessage('Your submitted version was saved. New edits remain in the editor.');
         return;
       }
       if (vaultMode && !hybridDrafts) {
@@ -1147,7 +1147,7 @@ export default function NotesPage({
           editorInitialRef.current = baseline;
           setEditorBaseline(baseline);
           setDraftStatus('Newer edits pending — earlier version saved');
-          setMessage('GitHub saved the earlier version. Your newer edits are still here.');
+          setMessage('The earlier version was saved. Your newer edits are still here.');
           return;
         }
         try {
@@ -1235,15 +1235,15 @@ export default function NotesPage({
             }
             // A saved revision is not proof that a newer concurrent draft was
             // saved. Leave the editor and local recovery copy available.
-            setDraftStatus('GitHub Save confirmed — newer or unchecked draft retained');
-            setMessage('GitHub confirmed the submitted version. Another draft may remain; close and reopen to review it before saving again.');
+            setDraftStatus('Save confirmed — newer or unchecked draft retained');
+            setMessage('Your submitted version was saved. Another draft may remain; close and reopen to review it before saving again.');
             return;
           }
         } catch { /* GitHub/offline failures never become a Saved state. */ }
-        setDraftStatus('Draft pending — GitHub confirmation needed');
+        setDraftStatus('Draft pending — save confirmation needed');
       }
       setError(vaultMode ? vaultSaveFailureMessage(err) : (err.message || 'Could not save this Note.'));
-      if (vaultMode) setDraftStatus('GitHub Save not confirmed — keep your draft');
+      if (vaultMode) setDraftStatus('Save not confirmed — keep your draft');
     } finally {
       setSaving(false);
     }
@@ -1341,7 +1341,7 @@ export default function NotesPage({
   }
 
   async function deleteNote(note) {
-    if (offlineReadOnly || !navigator.onLine) { setError('Reconnect before deleting GitHub Notes.'); return; }
+    if (offlineReadOnly || !navigator.onLine) { setError('Reconnect before deleting Notes.'); return; }
     if (!window.confirm(`Delete “${note.heading}” permanently? This cannot be undone.`)) return;
     listReadEpoch.current++;
     listWrites.current++;
@@ -1606,7 +1606,7 @@ export default function NotesPage({
       {!globalSearch && activeSubject && <SubjectLearningPlaylists subjectSlug={activeSubject} vaultMode={vaultMode} selectedTrack={currentPlaylistFilter} onSelect={setPlaylistFilter} />}
 
       <section className="notes-section">
-        {!globalSearch && currentPlaylistFilter && <p role="status">Showing saved Notes associated with this playlist.{vaultMode && nextNotesCursor ? ' Load more GitHub Notes to see older results.' : ''} Older captures may need to be saved again to register their association.</p>}
+        {!globalSearch && currentPlaylistFilter && <p role="status">Showing saved Notes associated with this playlist.{vaultMode && nextNotesCursor ? ' Load more Notes to see older results.' : ''} Older captures may need to be saved again to register their association.</p>}
         <div className="section-heading">
           <div><p className="eyebrow">THE LIBRARY</p><h2>{globalSearch ? 'Search results' : currentPlaylistFilter ? currentPlaylistFilter.title + ' notes' : 'All notes'} <span className="count-pill">{visibleNotes.length}</span></h2></div>
           <label className="sort-control">Sort <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} aria-label="Sort notes"><option value="latest">Latest updated</option><option value="oldest">Oldest first</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option></select></label>
@@ -1618,8 +1618,8 @@ export default function NotesPage({
           {(query || globalSearch || favoritesOnly || pinnedOnly || selectedTag || currentPlaylistFilter) && <button type="button" className="clear-filters" onClick={() => { setQuery(''); setGlobalSearch(false); setFavoritesOnly(false); setPinnedOnly(false); setSelectedTag(''); setPlaylistFilter(null); }}>Clear all</button>}
         </div>
 
-        {vaultMode && query.trim() && nextNotesCursor && <div className="oge-vault-notes-pagination" role="group" aria-label="Search all GitHub Notes">
-          <p role="status">Searching {notes.length} of {totalVaultNotes ?? notes.length} loaded Notes. Older notes may be on other GitHub pages.</p>
+        {vaultMode && query.trim() && nextNotesCursor && <div className="oge-vault-notes-pagination" role="group" aria-label="Search all Notes">
+          <p role="status">Searching {notes.length} of {totalVaultNotes ?? notes.length} loaded Notes. Older notes may be on other pages.</p>
           <button type="button" className="add-button" onClick={() => void scanRemainingVaultNotes()}
             disabled={searchScanBusy || loadingMoreNotes || loading || saving || noteDialog}>
             {searchScanBusy ? 'Searching…' : 'Search all notes'}
@@ -1743,7 +1743,7 @@ export default function NotesPage({
                 setHybridError('');
                 setHybridRetryToken((token) => token + 1);
               }}>Retry draft autosave</button>}
-            {error && <p className="form-error" role="alert">{error}{vaultMode && <> <Link href="/vault">Check your Vault connection</Link>.</>}</p>}
+            {error && <p className="form-error" role="alert">{error}{vaultMode && <> <Link href="/vault">Check your connection</Link>.</>}</p>}
             <div className="oge-editor-save-footer">
               <div className="oge-editor-save-meta">
                 <span>{editorMetrics.words} {editorMetrics.words === 1 ? 'word' : 'words'} · {editorMetrics.characters.toLocaleString('en-IN')} / 20,000 characters</span>

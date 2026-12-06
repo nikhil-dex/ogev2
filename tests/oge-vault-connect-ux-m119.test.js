@@ -10,8 +10,8 @@ test('M119 Settings directly offers a discoverable GitHub Vault setup action', a
   assert.match(src, /id="vault-connection"/);
   assert.match(src, /href="#vault-connection"/);
   assert.match(src, /href="\/vault"/);
-  assert.match(src, /Set up GitHub Vault/);
-  assert.match(src, /Manage my connected GitHub Vault/);
+  assert.match(src, /Connect GitHub →/);
+  assert.match(src, /Manage connection →/);
   assert.match(src, /newsInterests: 1, notesStorage: 1, vault: 1/);
   assert.match(src, /vaultConfigured\(\)/);
 });

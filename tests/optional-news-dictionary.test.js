@@ -33,7 +33,7 @@ test('onboarding persists optional choices with other preferences before GitHub 
   assert.match(wizard, /OPTIONAL_FEATURES\.map/);
   assert.match(wizard, /name="optionalFeature"/);
   assert.match(wizard, /setOptionalFeatures/);
-  assert.ok(wizard.indexOf('name="optionalFeature"') < wizard.indexOf('step === 3 &&'));
+  assert.ok(wizard.indexOf('name="optionalFeature"') < wizard.indexOf('step === 2 &&'));
   assert.match(action, /validateOptionalFeatures\(selectedFeatures\)/);
   assert.match(action, /optionalFeatures: selectedFeatures/);
   assert.ok(action.indexOf('optionalFeatures: selectedFeatures') < action.indexOf("redirect('/vault?setup=onboarding')"));

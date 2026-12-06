@@ -81,7 +81,7 @@ Learning Tracks requires the server's existing feature flag and configured YouTu
 ## M114 — Choose whether new text updates or creates a Note
 
 If you keep typing while a GitHub Note is being saved, the widget now
-offers **Update saved GitHub Note** for the default continuation or
+offers **Update saved Note** for the default continuation or
 **Save this as a separate Note instead** for a completely new Note
 in the same subject. The latter leaves the text in the editor and
 does not change the already committed Note. Press Save after choosing
@@ -110,7 +110,7 @@ network responses, not a real connected Chrome profile.
 ## M111 — Open the Note you just saved
 
 After a confirmed GitHub Vault Save, the floating widget shows
-**View last saved GitHub Note ↗**. Clicking it opens the connected Oge
+**View last saved note ↗**. Clicking it opens the connected Oge
 site at `/vault/notes?note=<saved-UUID>`; the regular signed-in Notes
 page fetches that specific Note from GitHub even if it is not in the
 initial 20-file page, selects its subject, and opens the Note reader

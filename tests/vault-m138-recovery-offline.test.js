@@ -171,5 +171,5 @@ test('Recovery and offline changes use current authenticated GitHub Vault routes
   assert.match(ui, /enqueueVaultOfflineChange\(window\.localStorage/);
   assert.match(ui, /Save offline \(sync later\)/);
   assert.match(offline, /status === 'conflict'/);
-  assert.match(offline, /'GitHub changed since your review/);
+  assert.match(offline, /'The online version changed since your review/);
 });
