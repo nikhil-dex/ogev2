@@ -118,8 +118,11 @@ export default function OnboardingWizard({ initialInterests = [] }) {
           <div className="oge-wizard-actions-right">
             {step === 1 && <button type="button" className="oge-skip-button" onClick={() => { setInterests([]); advance(); }}>Skip news</button>}
             {step < 2
-              ? <button type="button" className="oge-google-button" onClick={advance}>Continue →</button>
-              : <button type="submit" className="oge-google-button" disabled={submitting}>{submitting ? 'Saving…' : 'Finish setup →'}</button>}
+              ? <button key="continue" type="button" className="oge-google-button" onClick={(event) => {
+                  event.preventDefault();
+                  advance();
+                }}>Continue →</button>
+              : <button key="finish" type="submit" className="oge-google-button" disabled={submitting}>{submitting ? 'Saving…' : 'Finish setup →'}</button>}
           </div>
         </div>
       </form>
