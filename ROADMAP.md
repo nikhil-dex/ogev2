@@ -1,5 +1,14 @@
 # OgeNotes — Product and Engineering Roadmap
 
+## Planned improvements to Notes and OgeFloat (6 December 2026)
+
+1. **Recover uncertain saves across reloads.** Give each create or append action a stable operation ID and persist pending actions per account. Use the same confirmation logic for regular notes and lesson notes. Test losing the response after a successful write, reloading, and retrying. The result should be exactly one note or appended paragraph, with a confirmed status. A genuine conflicting edit should remain available for review.
+2. **Keep the append destination during refresh.** Retain the selected note ID and revision while refreshing the same subject. If the note disappears, ask the user to choose a destination. Test saving while the picker refreshes and after a selected note is deleted. Creating a new note should require an explicit choice in either case.
+3. **Shorten Notes loading and saving.** Start subject and note requests together. After a verified save, update the displayed note immediately and refresh the list in the background. Test slow reads and a failed refresh after a successful write. The saved state and any newer edits must survive both.
+4. **Index the extension note picker.** Keep note bodies in GitHub. Maintain a rebuildable MongoDB index scoped to the account and repository with note ID, subject, title, update time and revision. Page by subject and update time, refresh the index after verified writes, and reconcile external edits and deletions. In a simulated 500-note vault, showing the first five titles took 560 GitHub reads and showing the next five repeated all 560. Verify that both pages use the index once populated and measure time to display each page.
+
+Track time from Save to confirmation separately from background refresh time. Start with save recovery and destination preservation, then measure the loading and picker changes against the same fixtures.
+
 ## Notes Gemini cleanup parity — four focused improvements (20 Nov 2026)
 
 **In PR #7, feature branch `feature/notes-parity-simple` (not merged or deployed):**
