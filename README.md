@@ -90,7 +90,7 @@ From the repository root on macOS or Linux:
 ```bash
 mkdir -p public/downloads
 rm -f public/downloads/ogefloat.zip
-(cd extension && zip -r ../public/downloads/ogefloat.zip manifest.json popup.html popup.css popup.js account.html account.js service-worker.js study-timer-worker.js content.js icons -x '*.DS_Store')
+(cd extension && zip -r ../public/downloads/ogefloat.zip manifest.json popup.html popup.css popup.js account.html account.js service-worker.js study-timer-worker.js note-save-worker.js content.js icons -x '*.DS_Store')
 unzip -l public/downloads/ogefloat.zip
 ```
 

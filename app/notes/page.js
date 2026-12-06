@@ -310,8 +310,8 @@ export default function NotesPage({
       const linkId = vaultMode ? new URLSearchParams(window.location.search).get('note') : null;
       const useStale = initialVisit && !isVaultNoteId(linkId);
       const [subjectList, response] = await Promise.all([
-        responseJson(await sessionFetch('/api/subjects', { cache: 'no-store' }, { stale: useStale })),
-        responseJson(await sessionFetch(vaultMode ? notesApi + '?paged=true&limit=20' : notesApi, { cache: 'no-store' }, { stale: useStale, force: isVaultNoteId(linkId) })),
+        sessionFetch('/api/subjects', { cache: 'no-store' }, { stale: useStale }).then(responseJson),
+        sessionFetch(notesListPath, { cache: 'no-store' }, { stale: useStale, force: isVaultNoteId(linkId) }).then(responseJson),
       ]);
       const noteList = vaultMode ? response.notes : response;
       if (!Array.isArray(noteList)) throw new Error('Invalid notes response.');
@@ -392,7 +392,7 @@ export default function NotesPage({
 
   // Only refresh the initial list window. Do not replace a reader, editor,
   // or a larger paginated/search result while the user is working.
-  const refreshLibrary = useCallback(async (_silent, isActive) => {
+  const refreshLibrary = useCallback(async (_silent, isActive, confirmedNote) => {
     if (expandedLibrary.current || listWrites.current) return;
     const epoch = listReadEpoch.current;
     const [subjectList, result] = await Promise.all([
@@ -409,11 +409,13 @@ export default function NotesPage({
         const key = recentVaultNotesKey(vaultOwnerId, vaultRepoId);
         recentIds = readRecentVaultNoteIds(window.localStorage, key);
       } catch { /* Recent-note hints are optional. */ }
-      const missing = recentIds.filter(id => !list.some(note => note.id === id));
+      const missing = recentIds.filter(id => id !== confirmedNote?.id && !list.some(note => note.id === id));
       const results = await Promise.allSettled(missing.map(async id =>
         responseJson(await fetch(notesApi + '?id=' + encodeURIComponent(id), { cache: 'no-store' }))));
       if (!isActive() || epoch !== listReadEpoch.current || expandedLibrary.current || listWrites.current) return;
-      refreshedNotes = mergeRecentVaultNotes(list, results.filter(item => item.status === 'fulfilled').map(item => item.value));
+      const recent = results.filter(item => item.status === 'fulfilled').map(item => item.value);
+      if (confirmedNote && !list.some(item => item.id === confirmedNote.id)) recent.unshift(confirmedNote);
+      refreshedNotes = mergeRecentVaultNotes(list, recent);
     }
     setSubjects(subjectList);
     setNotes(refreshedNotes);
@@ -533,7 +535,7 @@ export default function NotesPage({
   useEffect(() => {
     let active = true;
     Promise.resolve().then(() => { if (active) void load('', true); });
-    return () => { active = false; };
+    return () => { active = false; listReadEpoch.current++; };
   }, [load]);
 
   useEffect(() => {
@@ -942,6 +944,24 @@ export default function NotesPage({
     }
   }
 
+  function showConfirmedNote(note) {
+    const epoch = ++listReadEpoch.current;
+    setNotes(current => [note, ...current.filter(item => item.id !== note.id)]);
+    if (vaultMode) {
+      try {
+        const key = vaultReadCacheKey(vaultOwnerId, vaultRepoId);
+        const saved = mergeRecentVaultNotes(notes, [note]);
+        saveVaultReadCache(window.localStorage, key, subjects, saved);
+        saveVaultReadCache(window.sessionStorage, key, subjects, saved);
+      } catch { /* Keep showing the confirmed version if browser storage is full. */ }
+    }
+    expandedLibrary.current = false;
+    setNextNotesCursor(null);
+    void refreshLibrary(true, () => epoch === listReadEpoch.current, note).catch(() => {
+      // A list refresh is independent of the confirmed save.
+    });
+  }
+
   async function saveNote(event) {
     event.preventDefault();
     if (vaultMode && (offlineReadOnly || !navigator.onLine)) { saveOffline(); return; }
@@ -1161,6 +1181,15 @@ export default function NotesPage({
             window.localStorage.removeItem(newDraftPointerKey(activeSubject));
         } catch { /* Browser storage must not block a confirmed GitHub Save. */ }
       }
+      if (!vaultMode && JSON.stringify(liveEditorRef.current) !== submittedEditor) {
+        setNotes(current => [note, ...current.filter(item => item.id !== note.id)]);
+        setEditingId(note.id);
+        const baseline = { heading: note.heading, answer: note.answer, tags: note.tags.join(', ') };
+        editorInitialRef.current = baseline;
+        setEditorBaseline(baseline);
+        setMessage('Your earlier version was saved. Your newer edits are still here.');
+        return;
+      }
       hybridGenerationRef.current += 1;
       setNewDraftId('');
       editorInitialRef.current = null;
@@ -1170,7 +1199,7 @@ export default function NotesPage({
       setPreview(false);
       setEditingId(note.id);
       setMessage('Note saved successfully.');
-      await load(activeSubject);
+      showConfirmedNote(note);
     } catch (err) {
       // A network failure can arrive after GitHub committed. Queue the same
       // stable ID and review its remote revision after reconnecting, never
@@ -1229,7 +1258,7 @@ export default function NotesPage({
                 setPreview(false);
                 setEditingId(reconciled.note.id);
                 setMessage('Note saved successfully.');
-                await load(activeSubject);
+                showConfirmedNote({ ...reconciled.note, subjectSlug: reconciled.note.subjectSlug || reconciled.note.subjectId });
                 return;
               }
             }

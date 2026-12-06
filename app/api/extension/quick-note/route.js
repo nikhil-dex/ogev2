@@ -39,6 +39,9 @@ export async function POST(request) {
     return json({ error: error?.status === 413 ? 'Quick note request is too large.' : 'Enter valid JSON.' }, error?.status || 400);
   }
   if (typeof data?.content !== 'string') return json({ error: 'Quick note content must be text.' }, 400);
+  const operationId = data.operationId;
+  if (operationId !== undefined && (typeof operationId !== 'string' || !/^[a-f0-9-]{36}$/i.test(operationId)))
+    return json({ error: 'Invalid save ID.' }, 400);
   const content = normalizeQuickNoteContent(data.content);
   if (!content.trim()) return json({ error: 'Write something before saving.' }, 400);
   if (content.length > MAX_QUICK_NOTE_LENGTH) return json({ error: 'Quick notes must be 20,000 characters or fewer.' }, 400);
@@ -91,6 +94,15 @@ export async function POST(request) {
       const cutover = await inspectLegacyCutoverForOwner(db, user.googleSub,
         { extensionTokenHash: tokenHash }, { session });
       if (cutover.blocked) return legacyCutoverBlockedResponse(cutover, { headers: HEADERS });
+      if (operationId) {
+        const collection = db.collection(subjectSlug ? 'notes' : 'quickNotes');
+        const saved = await collection.findOne({ ownerId: user.googleSub, operationId }, { session });
+        if (saved) {
+          const same = subjectSlug ? saved.subjectSlug === subjectSlug && saved.heading === heading && saved.answer === answer : saved.content === content;
+          if (!same) return json({ error: 'The saved note has changed. Review it in Notes.' }, 409);
+          return json({ id: String(saved._id), title: saved.heading || saved.title, destination: subjectSlug ? 'notes' : 'quick-notes', confirmed: true });
+        }
+      }
       const now = new Date();
       if (subjectSlug) {
         const subject = await db.collection('subjects').findOne(
@@ -99,20 +111,20 @@ export async function POST(request) {
         );
         if (!subject) return json({ error: 'Subject not found. Refresh the subject list.' }, 404);
         const note = {
-          ownerId: user.googleSub, subjectSlug, heading, answer, tags: [],
+          ownerId: user.googleSub, ...(operationId && { operationId }), subjectSlug, heading, answer, tags: [],
           favorite: false, createdAt: now, updatedAt: now, revisions: [],
         };
         const result = await db.collection('notes').insertOne(note, { session });
         await markCalendarSave(db, { googleSub: user.googleSub }, { session });
-        return json({ id: String(result.insertedId), title: heading, destination: 'notes', subject: subject.name }, 201);
+        return json({ confirmed: true, id: String(result.insertedId), title: heading, destination: 'notes', subject: subject.name }, 201);
       }
       const note = {
-        _id: randomUUID(), ownerId: user.googleSub, content,
+        _id: randomUUID(), ownerId: user.googleSub, ...(operationId && { operationId }), content,
         title: quickNoteTitle(content), createdAt: now, updatedAt: now,
       };
       await db.collection('quickNotes').insertOne(note, { session });
       await markCalendarSave(db, { googleSub: user.googleSub }, { session });
-      return json({ id: note._id, title: note.title, destination: 'quick-notes', createdAt: now }, 201);
+      return json({ confirmed: true, id: note._id, title: note.title, destination: 'quick-notes', createdAt: now }, 201);
     }, { extensionTokenHash: tokenHash });
   } catch (error) {
     console.error('POST /api/extension/quick-note failed:', error?.name);

@@ -29,7 +29,7 @@ export async function GET(request) {
     if (!limit.allowed) return rateLimitResponse(limit);
     const user = await db.collection('users').findOne(
       { extensionTokenHash: hash, extensionTokenExpiresAt: { $gt: new Date() } },
-      { projection: { googleSub: 1, vault: 1 } },
+      { projection: { googleSub: 1, vault: 1, notesStorage: 1 } },
     );
     if (!user?.googleSub) return json({ error: 'Extension connection expired or revoked.' }, 401);
     const subjects = await db.collection('subjects')

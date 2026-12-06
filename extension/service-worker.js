@@ -1,8 +1,8 @@
 // All OgeNotes requests are made from the extension service worker.
 // The floating content script never receives the bearer token or app origin.
-importScripts('study-timer-worker.js');
+importScripts('study-timer-worker.js', 'note-save-worker.js');
 const TOKEN_PATTERN = /^oge_[A-Za-z0-9_-]{40,60}$/;
-const EXTENSION_ACTIONS = new Set(['CREATE_QUICK_NOTE', 'CREATE_VAULT_QUICK_NOTE', 'CREATE_VAULT_NOTE', 'UPDATE_VAULT_NOTE', 'SAVE_CURRENT_TAB', 'GET_PROFILE_LINKS', 'VISIT_PROFILE_LINK', 'GET_SUBJECTS', 'GET_NOTES_FOR_SUBJECT', 'APPEND_TO_NOTE', 'GET_THEME', 'SET_THEME', 'STUDY_TIMER', 'CREATE_LEARNING_TRACK', 'CREATE_LESSON_NOTE', 'LOOKUP_LESSON_NOTE', 'LIST_LEARNING_TRACKS', 'WATCH_NEXT_LESSON', 'REFRESH_TRACK_PLAYLIST', 'COMPLETE_NEXT_LESSON', 'UNDO_CURRENT_LESSON', 'OPEN_LEARNING_TRACKS', 'OPEN_VAULT_NOTE']);
+const EXTENSION_ACTIONS = new Set([...JOURNAL_ACTIONS, 'CREATE_QUICK_NOTE', 'CREATE_VAULT_QUICK_NOTE', 'CREATE_VAULT_NOTE', 'UPDATE_VAULT_NOTE', 'SAVE_CURRENT_TAB', 'GET_PROFILE_LINKS', 'VISIT_PROFILE_LINK', 'GET_SUBJECTS', 'GET_NOTES_FOR_SUBJECT', 'APPEND_TO_NOTE', 'GET_THEME', 'SET_THEME', 'STUDY_TIMER', 'CREATE_LEARNING_TRACK', 'CREATE_LESSON_NOTE', 'LOOKUP_LESSON_NOTE', 'LIST_LEARNING_TRACKS', 'WATCH_NEXT_LESSON', 'REFRESH_TRACK_PLAYLIST', 'COMPLETE_NEXT_LESSON', 'UNDO_CURRENT_LESSON', 'OPEN_LEARNING_TRACKS', 'OPEN_VAULT_NOTE']);
 const LINK_KINDS = new Set(['github', 'linkedin', 'portfolio']);
 
 function normalizeBase(value) {
@@ -70,7 +70,9 @@ async function apiRequest(path, options = {}, connection) {
     if (recoverable && attempt === 0 && (response.status >= 500 || (response.ok && data?.confirmed !== true))) continue;
     if (!response.ok) {
       const reason = data?.error || 'OgeNotes could not complete this request.';
-      throw new Error(attempt ? 'The first save response was inconclusive. ' + reason : reason);
+      const error = new Error(attempt ? 'The first save response was inconclusive. ' + reason : reason);
+      error.rejectedBeforeSave = attempt === 0 && [400, 413, 429].includes(response.status);
+      throw error;
     }
     void notifyWorkspaceChanged(origin, path, options).catch(() => {});
     return data;
@@ -83,12 +85,14 @@ function validWebsiteUrl(value) {
     return (url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password;
   } catch { return false; }
 }
-async function handleAction(message, sender) {
+async function handleAction(message, sender, writeConnection) {
   // Only extension-injected content scripts in real tabs can use this channel.
   if (sender.id !== chrome.runtime.id || !sender.tab?.id ||
       !validWebsiteUrl(sender.tab.url) || !EXTENSION_ACTIONS.has(message?.type)) {
     throw new Error('Unsupported extension action.');
   }
+  if (!writeConnection && (JOURNALED_WRITES.has(message.type) || JOURNAL_ACTIONS.has(message.type)))
+    return withNoteJournal(message, sender);
   if (message.type === 'STUDY_TIMER') return updateLocalStudyTimer(message.action, message.goalMinutes, message.sessionId);
   if (message.type === 'GET_THEME') {
     const stored = await chrome.storage.local.get(['ogeTheme', 'baseUrl']);
@@ -112,7 +116,7 @@ async function handleAction(message, sender) {
         !Number.isSafeInteger(message.offset) || message.offset < 0 || message.offset > 10000)
       throw new Error('Select a subject to browse Notes.');
     const path = '/api/extension/notes?subject=' + encodeURIComponent(message.subjectSlug) +
-      '&offset=' + message.offset;
+      '&offset=' + message.offset + (message.selectedId ? '&selected=' + encodeURIComponent(message.selectedId) : '');
     if (message.offset !== 0) return apiRequest(path);
     const connection = await getConnection();
     // Session storage survives service-worker suspension and clears on browser exit.
@@ -143,8 +147,8 @@ async function handleAction(message, sender) {
     return apiRequest('/api/extension/notes', {
       method: 'POST',
       body: JSON.stringify({ content: message.content, subjectSlug: message.subjectSlug,
-        noteId: message.noteId, version: message.version }),
-    });
+        noteId: message.noteId, version: message.version, operationId: message.operationId }),
+    }, writeConnection);
   }
   if (message.type === 'CREATE_QUICK_NOTE') {
     const content = message.content;
@@ -156,9 +160,9 @@ async function handleAction(message, sender) {
       throw new Error('Choose a valid destination.');
     }
     const data = await apiRequest('/api/extension/quick-note', {
-      method: 'POST', body: JSON.stringify({ content, subjectSlug }),
-    });
-    return { title: data.title, destination: data.destination, subject: data.subject || null };
+      method: 'POST', body: JSON.stringify({ content, subjectSlug, operationId: message.operationId }),
+    }, writeConnection);
+    return { confirmed: data.confirmed === true, title: data.title, destination: data.destination, subject: data.subject || null };
   }
   if (message.type === 'CREATE_VAULT_QUICK_NOTE') {
     if (typeof message.content !== 'string' || !message.content.trim() ||
@@ -170,7 +174,7 @@ async function handleAction(message, sender) {
       method: 'POST', body: JSON.stringify({
         content: message.content, captureId: message.captureId,
       }),
-    });
+    }, writeConnection);
     if (data.id !== message.captureId || data.confirmed !== true || data.destination !== 'quick-notes' ||
         !/^[a-f0-9]{40}$/i.test(data.sha || ''))
       throw new Error('Quick Note Save was not confirmed. Keep your editor copy.');
@@ -199,7 +203,7 @@ async function handleAction(message, sender) {
         captureId: message.captureId,
         ...(updating ? { sha: message.sha } : {}),
       }),
-    });
+    }, writeConnection);
     if (data.id !== message.captureId || data.confirmed !== true || data.destination !== 'vault')
       throw new Error('Could not confirm the save. Keep your text and check the note.');
     if (!/^[a-f0-9]{40}$/i.test(data.sha || ''))
@@ -229,7 +233,7 @@ async function handleAction(message, sender) {
     if (source.protocol !== 'https:' || !['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com'].includes(source.hostname) ||
         source.pathname !== '/watch' || !/^[A-Za-z0-9_-]{11}$/.test(videoId || '') ||
         !/^[A-Za-z0-9_-]{10,120}$/.test(playlistId || '')) throw new Error('Open a tracked playlist video first.');
-    return apiRequest('/api/extension/learning-note', { method: 'POST', body: JSON.stringify({ id: message.id, videoId, playlistId, mode: lookup ? 'lookup' : 'save', content: message.content, expectedTopicKey: message.expectedTopicKey, expectedSubjectSlug: message.expectedSubjectSlug, expectedVideoId: message.expectedVideoId, expectedNoteId: message.expectedNoteId, expectedVersion: message.expectedVersion, playbackSeconds: !lookup && typeof message.playbackSeconds === 'number' && Number.isFinite(message.playbackSeconds) && message.playbackSeconds >= 0 && message.playbackSeconds <= 864000 ? Math.floor(message.playbackSeconds) : null }) });
+    return apiRequest('/api/extension/learning-note', { method: 'POST', body: JSON.stringify({ id: message.id, videoId, playlistId, mode: lookup ? 'lookup' : 'save', content: message.content, operationId: message.operationId, expectedTopicKey: message.expectedTopicKey, expectedSubjectSlug: message.expectedSubjectSlug, expectedVideoId: message.expectedVideoId, expectedNoteId: message.expectedNoteId, expectedVersion: message.expectedVersion, playbackSeconds: !lookup && typeof message.playbackSeconds === 'number' && Number.isFinite(message.playbackSeconds) && message.playbackSeconds >= 0 && message.playbackSeconds <= 864000 ? Math.floor(message.playbackSeconds) : null }) }, writeConnection);
   }
   if (message.type === 'LIST_LEARNING_TRACKS') {
     const data = await apiRequest('/api/extension/learning-track');

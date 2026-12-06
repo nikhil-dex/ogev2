@@ -30,10 +30,10 @@ test('extension picker route lists only signed token owners subject and appends 
   assert.match(route, /hashExtensionToken\(token\)/);
   assert.match(route, /extensionTokenExpiresAt: \{ \$gt: new Date\(\) \}/);
   assert.match(route, /ownerId: ctx.owner.googleSub, subjectSlug: subject/);
-  assert.match(route, /listVaultNotePage\(client, \{ cursor, limit: 25 \}\)/);
+  assert.match(route, /indexedSubjectNotes\(ctx.db, client, ctx.owner.googleSub, subject, offset, selectedId\)/);
   assert.match(route, /\.sort\(\{ updatedAt: -1, createdAt: -1 \}\)/);
   assert.match(route, /\.skip\(offset\)\.limit\(6\)/);
-  assert.match(route, /notes: slice.slice\(0, 5\)/);
+  assert.match(route, /notes: notes.slice\(0, 5\)/);
   assert.match(route, /answer = previous.answer \+ '\\n\\n' \+ content/);
   assert.match(route, /previous.sha !== version/);
   assert.match(route, /previous.updatedAt/);

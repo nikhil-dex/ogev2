@@ -42,6 +42,6 @@ test('floating editor provides subject dropdown and preserves default Quick Note
   assert.match(content, /option\.value = subject\.slug/);
   assert.match(worker, /'GET_SUBJECTS'/);
   assert.match(worker, /'\/api\/extension\/subjects'/);
-  assert.match(worker, /JSON\.stringify\(\{ content, subjectSlug \}\)/);
+  assert.match(worker, /JSON\.stringify\(\{ content, subjectSlug, operationId: message.operationId \}\)/);
   assert.doesNotMatch(content, /Bearer /);
 });

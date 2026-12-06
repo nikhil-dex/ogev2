@@ -7,7 +7,7 @@ import { checkRateLimit, rateLimitResponse } from '../../../../lib/rate-limit.js
 import { withActiveOwnerMutation } from '../../../../lib/active-owner-mutation.js';
 import { inspectLegacyCutoverForOwner, legacyCutoverBlockedResponse } from '../../../../lib/oge-vault-cutover-guard.js';
 import { vaultCaptureAvailable } from '../../../../lib/oge-vault-workspace-routing.js';
-import { getVaultNoteClient, readVaultNote } from '../../../../lib/oge-vault-notes.js';
+import { getVaultNoteClient, readVaultNote, readVaultNoteBlob } from '../../../../lib/oge-vault-notes.js';
 import { VaultGitHubError } from '../../../../lib/oge-vault-github.js';
 import { cachedPublicPlaylist } from '../../../../lib/youtube-playlist-cache.js';
 import { lessonTopic } from '../../../../lib/learning-track-topics.js';
@@ -60,7 +60,7 @@ export async function POST(request) {
     const playbackSeconds = normalizePlaybackSeconds(data.playbackSeconds);
     const firstCapture = lookup ? '' : lessonSourceCapture(content, video, '', playbackSeconds);
     if (!lookup && firstCapture.length > 20000) return json({ error: 'Lesson Note and its source exceed 20,000 characters.' }, 400);
-    const appendRequest = (noteId, version, previous) => appendNote(new Request(request.url, { method: 'POST', headers: { authorization, 'Content-Type': 'application/json' }, body: JSON.stringify({ noteId, version, subjectSlug: track.subjectSlug, content: lessonSourceCapture(content, video, previous, playbackSeconds) }) }));
+    const appendRequest = (noteId, version, previous) => appendNote(new Request(request.url, { method: 'POST', headers: { authorization, 'Content-Type': 'application/json' }, body: JSON.stringify({ noteId, version, operationId: data.operationId, subjectSlug: track.subjectSlug, content: lessonSourceCapture(content, video, previous, playbackSeconds) }) }));
     if (!lookup && (data.expectedTopicKey !== topic.key || data.expectedSubjectSlug !== track.subjectSlug || data.expectedVideoId !== videoId)) return json({ error: 'Lesson topic changed. Reopen the lesson Note destination.' }, 409);
     const ids = learningCaptureIds(owner.googleSub, id, track.subjectSlug, topic.key);
     const remember = async (response, storage) => {
@@ -85,6 +85,11 @@ export async function POST(request) {
         if (existing.subjectId !== track.subjectSlug) return json({ error: 'Existing topic Note belongs to another subject.' }, 409);
         if (lookup) return json(destination(existing, existing.sha, 'vault'));
         if (data.expectedVersion === existing.sha && data.expectedNoteId === existing.id) return remember(await appendRequest(existing.id, existing.sha, existing.answer), 'vault');
+        if (data.expectedNoteId === existing.id && /^[a-f0-9]{40}$/.test(data.expectedVersion || '')) {
+          const base = await readVaultNoteBlob(client, existing.id, data.expectedVersion);
+          if (base.subjectId === track.subjectSlug)
+            return remember(await appendRequest(existing.id, base.sha, base.answer), 'vault');
+        }
         if (data.expectedVersion == null && existing.heading === heading && existing.answer === firstCapture)
           return remember(json({ confirmed: true, id: existing.id, title: existing.heading, version: existing.sha, destination: 'vault', alreadySaved: true }), 'vault');
         return json({ error: 'Topic Note changed or already exists. Reopen the destination before saving.' }, 409);
@@ -107,6 +112,8 @@ export async function POST(request) {
     if (data.expectedVersion != null) {
       if (data.expectedNoteId !== ids.mongoId) return json({ error: 'Topic Note destination changed.' }, 409);
       const previous = await db.collection('notes').findOne({ _id: new ObjectId(ids.mongoId), ownerId: owner.googleSub, subjectSlug: track.subjectSlug });
+      if (data.operationId && previous?.lastAppendId === data.operationId && previous.lastAppendBase === data.expectedVersion && +previous.lastAppendAt === +previous.updatedAt)
+        return remember(json({ id: ids.mongoId, title: previous.heading, version: previous.updatedAt.toISOString(), confirmed: true }), 'notes');
       if (!previous || new Date(previous.updatedAt || previous.createdAt).toISOString() !== data.expectedVersion)
         return json({ error: 'Topic Note changed. Reopen the destination before saving.' }, 409);
       return remember(await appendRequest(ids.mongoId, data.expectedVersion, previous.answer), 'notes');

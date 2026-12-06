@@ -106,3 +106,57 @@ test('paged GitHub route stays staging-only and contains no MongoDB note writes'
   assert.match(source, /OGE_VAULT_NOTE_API_PREVIEW === 'true'/);
   assert.doesNotMatch(source, /collection\(['"]notes['"]\)/);
 });
+
+test('500-note picker reuses titles, follows external edits and removes deleted selections', async () => {
+  const { indexedSubjectNotes } = await import('../lib/note-picker-index.js');
+  const f = fixture(500);
+  f.client.vault = { repoId: 17 };
+  const titles = new Map();
+  let saved;
+  const db = { collection(name) {
+    if (name === 'notePickerTitles') return {
+      find: filter => ({ toArray: async () => filter._id.$in.map(key => titles.get(key)).filter(Boolean) }),
+      bulkWrite: async writes => {
+        for (const { updateOne } of writes) titles.set(updateOne.filter._id, updateOne.update.$set);
+      },
+    };
+    return {
+      aggregate: ([{ $match: filter }, { $project: projection }]) => ({ next: async () => {
+        if (filter._id !== saved?._id || saved.head !== filter.head) return null;
+        const [array, offset, count] = projection.page.$slice;
+        const subject = array.$ifNull[0].split('.')[1];
+        const items = saved.subjects[subject] || [];
+        return { page: items.slice(offset, offset + count),
+          selectedExists: items.some(item => item.id === projection.selectedExists?.$in[0]) };
+      } }),
+      updateOne: async (scope, change) => { saved = { ...scope, ...change.$set }; },
+    };
+  } };
+  const read = (offset, selected) => indexedSubjectNotes(db, f.client, 'owner', subjectId, offset, selected);
+  const page = await read(0);
+  assert.equal(f.requests.length, 503);
+  assert.equal(page.notes.length, 5);
+  assert.equal(page.hasMore, true);
+  assert.ok([...titles.values()].every(row => !('answer' in row)));
+  f.requests.length = 0;
+  assert.deepEqual((await read(0)).notes, page.notes);
+  const second = await read(5, page.notes[0].id);
+  assert.equal(second.selectedExists, true);
+  assert.equal(new Set([...page.notes, ...second.notes].map(n => n.id)).size, 10);
+  assert.deepEqual(f.requests, ['/git/ref/heads/main', '/git/ref/heads/main']);
+  const removed = page.notes[0].id;
+  f.entries.splice(f.entries.findIndex(e => e.path.includes(removed)), 1);
+  const edited = f.entries[0];
+  const updated = JSON.parse(Buffer.from(f.blobs.get(edited.sha).content, 'base64'));
+  updated.heading = 'External edit';
+  updated.updatedAt = '2099-01-01T00:00:00.000Z';
+  const text = JSON.stringify(updated);
+  edited.sha = sha(text);
+  f.blobs.set(edited.sha, { encoding: 'base64', content: Buffer.from(text).toString('base64') });
+  f.head.value = sha('external changes');
+  f.requests.length = 0;
+  const reconciled = await read(0, removed);
+  assert.equal(reconciled.selectedExists, false);
+  assert.equal(reconciled.notes[0].heading, 'External edit');
+  assert.equal(f.requests.length, 4);
+});
