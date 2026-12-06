@@ -95,7 +95,7 @@
   panel.innerHTML = [
     '<header class="top"><span class="mark" data-oge-logo aria-hidden="true"></span><strong class="heading">OgeNotes</strong><button class="timer-toggle" type="button" data-timer-toggle aria-label="Study timer" aria-expanded="false" title="Study timer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/></svg><span data-timer-mini></span></button><button class="corner-button" type="button" aria-label="Move widget to top-right corner" title="Move to top-right corner">⌖</button><button class="close" type="button" aria-label="Close toolbelt">×</button></header>',
     '<section class="study-timer" data-study-timer hidden aria-label="Study timer"><div class="timer-head"><strong>Study timer</strong><span data-timer-state>Ready</span></div><div class="timer-readout" data-timer-readout role="timer">00:00:00</div><p class="timer-detail" data-timer-detail>Time studied</p><label class="timer-goal">Target (minutes)<input data-timer-goal type="number" min="0" max="1440" value="0" step="1"><span>0 = stopwatch</span></label><div class="timer-actions"><button type="button" data-timer-start>Start</button><button type="button" data-timer-reset>Reset</button></div><p class="timer-detail" data-timer-error role="status"></p></section>',
-    '<div class="body" data-panel="note"><p class="hint">Write a quick thought, or a title followed by details. For a linked image, put &lt;image src=&quot;https://example.com/photo.jpg&quot;/&gt; on its own line.</p><textarea maxlength="20000" aria-label="Quick note" placeholder="Write a thought, or a title&#10;&#10;Your note…"></textarea><p class="hint" data-camera-hint hidden></p><p class="hint" data-lesson-context hidden></p><label class="subject-label" data-lesson-timestamp hidden><input type="checkbox" data-attach-timestamp> Attach current video timestamp</label><button type="button" class="note-more" data-manual-destination hidden>Choose destination manually</button><button type="button" class="note-more" data-auto-destination hidden>Use current lesson Note</button><label class="subject-label" for="oge-note-subject">Save to</label><select class="subject-select" id="oge-note-subject" aria-label="Choose note destination"><option value="">Quick Notes (default)</option></select><div data-existing-note-picker hidden><label class="subject-label" for="oge-target-note">Note</label><select class="subject-select" id="oge-target-note" aria-label="Choose existing note"><option value="">Default (new Note)</option></select><button type="button" class="note-more" data-show-more-notes hidden>Show more</button></div><button class="primary" type="button" data-save-note>Save to Quick Notes</button><div data-save-recovery hidden><p class="hint">A previous save needs confirmation.</p><button type="button" data-retry-save>Check previous save</button><button type="button" data-review-save>Review text separately</button></div><button type="button" data-new-vault-note hidden>Save this as a separate Note instead</button><button type="button" data-open-saved-vault-note hidden>View last saved note ↗</button></div>',
+    '<div class="body" data-panel="note"><p class="hint">Write a quick thought, or a title followed by details. For a linked image, put &lt;image src=&quot;https://example.com/photo.jpg&quot;/&gt; on its own line.</p><textarea maxlength="20000" aria-label="Quick note" placeholder="Write a thought, or a title&#10;&#10;Your note…"></textarea><p class="hint" data-camera-hint hidden></p><p class="hint" data-lesson-context hidden></p><label class="subject-label" data-lesson-timestamp hidden><input type="checkbox" data-attach-timestamp> Attach current video timestamp</label><button type="button" class="note-more" data-manual-destination hidden>Choose destination manually</button><button type="button" class="note-more" data-auto-destination hidden>Use current lesson Note</button><label class="subject-label" for="oge-note-subject">Save to</label><select class="subject-select" id="oge-note-subject" aria-label="Choose note destination"><option value="">Quick Notes (default)</option></select><div data-existing-note-picker hidden><label class="subject-label" for="oge-target-note">Note</label><select class="subject-select" id="oge-target-note" aria-label="Choose existing note" aria-describedby="oge-note-picker-status"><option value="">Default (new Note)</option></select><p class="hint" id="oge-note-picker-status" role="status"></p><button type="button" class="note-more" data-show-more-notes hidden>Show more</button></div><button class="primary" type="button" data-save-note>Save to Quick Notes</button><div data-save-recovery hidden><p class="hint">A previous save needs confirmation.</p><button type="button" data-retry-save>Check previous save</button><button type="button" data-review-save>Review text separately</button></div><button type="button" data-new-vault-note hidden>Save this as a separate Note instead</button><button type="button" data-open-saved-vault-note hidden>View last saved note ↗</button></div>',
     '<div class="body" data-panel="links" hidden><p class="hint">Your GitHub, LinkedIn and portfolio links.</p><div data-links><p class="empty">Open My Links to load URLs.</p></div><button class="primary" type="button" data-save-url>＋ Save current page to Saved Links</button></div>',
     ...(LEARNING_TRACKS_EXTENSION_PREVIEW ? [
     '<div class="body" data-panel="tracks" hidden><div class="track-section-head"><div><span class="track-kicker">Learning</span><h2>Your tracks</h2></div><button type="button" class="note-more" data-refresh-tracks>Refresh tracks</button></div><div data-track-list aria-live="polite"></div><section class="track-create"><span class="track-kicker">New playlist</span><h3>Create a track</h3><p class="hint">Open a YouTube playlist or a video inside one.</p><label class="subject-label">Track name<input class="track-input" data-track-title maxlength="120" placeholder="Enter a course or playlist name"></label><div class="track-fields"><label class="subject-label">Videos per day<input class="track-input" data-track-daily type="number" min="1" max="20" value="2"></label><label class="subject-label">Notes subject<select data-track-subject><option value="">Unassigned</option></select></label></div><p class="hint">Total videos are detected automatically from YouTube when you create the track.</p><button class="primary" type="button" data-save-track>Create learning track</button></section><button type="button" data-open-learning-tracks>Open Learning Tracks in Oge ↗</button></div>',
@@ -155,6 +155,7 @@
   const subjectSelect = panel.querySelector('#oge-note-subject');
   const notePicker = panel.querySelector('[data-existing-note-picker]');
   const noteSelect = panel.querySelector('#oge-target-note');
+  const pickerStatus = panel.querySelector('#oge-note-picker-status');
   const noteMore = panel.querySelector('[data-show-more-notes]');
   const status = panel.querySelector('.status');
   let active = 'note';
@@ -693,6 +694,7 @@
   let notePickerRequest = 0;
   let listedNotes = new Map();
   let pickerBusy = false;
+  let retryPage = false;
   let nextNoteOffset = 0;
   let notePickerSnapshot = null;
   let pickerSubject = '';
@@ -714,7 +716,9 @@
       listedNotes = new Map();
     }
     pickerBusy = true;
-    noteSelect.disabled = true;
+    retryPage = false;
+    pickerStatus.textContent = reset ? 'Loading notes…' : 'Loading more notes…';
+    noteMore.textContent = 'Show more';
     noteMore.hidden = true;
     const current = () => request === notePickerRequest && subjectSelect.value === subject;
     function display(result, replace, checkedId) {
@@ -761,7 +765,7 @@
         if (!current()) return;
         if (cached?.notes?.length) {
           display(cached, true);
-          pickerBusy = false;
+          pickerStatus.textContent = 'Showing saved titles · Checking for updates…';
           updateNoteButton();
           noteMore.hidden = true;
         }
@@ -773,12 +777,17 @@
         return loadNotes(true, background);
       }
       display(result, reset, checkedId);
+      pickerStatus.textContent = listedNotes.size ? 'Latest updated first' : 'No notes in this subject yet.';
     } catch (error) {
-      if (request === notePickerRequest && !background) setStatus(error.message || 'Could not load recent Notes.', true);
+      if (current()) {
+        pickerStatus.textContent = error.message || 'Could not load notes.';
+        retryPage = reset;
+        noteMore.textContent = 'Retry';
+        noteMore.hidden = false;
+      }
     } finally {
       if (request === notePickerRequest) {
         pickerBusy = false;
-        noteSelect.disabled = false;
         updateNoteButton();
       }
     }
@@ -789,7 +798,7 @@
     pendingVaultCapture = null;
     updateNoteButton();
   });
-  noteMore.addEventListener('click', () => { if (!pickerBusy) void loadNotes(false); });
+  noteMore.addEventListener('click', () => { if (!pickerBusy) void loadNotes(retryPage); });
   let lessonDestination = null;
   let lessonLookupVersion = 0;
   let lessonLookupBusy = false;
@@ -899,8 +908,8 @@
     manualDestination.hidden = !contextual;
     autoDestination.hidden = !manualLessonDestination && !lessonLookupFailed;
     subjectSelect.disabled = contextual;
-    noteSelect.disabled = contextual || pickerBusy;
-    noteSave.disabled = (!contextual && (subjectSelect.value === 'choose' || noteSelect.value === 'choose' || (pickerBusy && Boolean(noteSelect.value)))) || savingCapture || lessonLookupBusy || lessonLookupFailed || (!lessonDestination && vaultReady === null);
+    noteSelect.disabled = contextual;
+    noteSave.disabled = (!contextual && (subjectSelect.value === 'choose' || noteSelect.value === 'choose')) || savingCapture || lessonLookupBusy || lessonLookupFailed || (!lessonDestination && vaultReady === null);
     if (!contextual && (subjectSelect.value === 'choose' || noteSelect.value === 'choose')) {
       noteSave.textContent = 'Choose a destination';
       return;

@@ -69,7 +69,7 @@ export async function GET(request) {
       if (cutover.blocked) return legacyCutoverBlockedResponse(cutover, { headers: HEADERS });
       const notes = await ctx.db.collection('notes').find({ ownerId: ctx.owner.googleSub, subjectSlug: subject },
         { projection: { _id: 1, heading: 1, updatedAt: 1, createdAt: 1 } })
-        .sort({ updatedAt: -1, createdAt: -1 }).skip(offset).limit(6).toArray();
+        .sort({ updatedAt: -1, createdAt: -1, _id: 1 }).skip(offset).limit(6).toArray();
       return json({ notes: notes.slice(0, 5).map((note) => ({
         id: String(note._id), heading: note.heading,
         version: new Date(note.updatedAt || note.createdAt).toISOString(),
