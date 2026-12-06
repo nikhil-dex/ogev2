@@ -1,3 +1,4 @@
+import { indexedSubjectNotes } from '../../../../lib/note-picker-index.js';
 import { markCalendarSave } from '../../../../lib/calendar-activity.js';
 import { ObjectId } from 'mongodb';
 import { hashExtensionToken } from '../../../../lib/extension-token.js';
@@ -7,7 +8,7 @@ import { checkRateLimit, rateLimitResponse } from '../../../../lib/rate-limit.js
 import { inspectLegacyCutoverForOwner, legacyCutoverBlockedResponse } from '../../../../lib/oge-vault-cutover-guard.js';
 import { withActiveOwnerMutation } from '../../../../lib/active-owner-mutation.js';
 import { vaultCaptureAvailable } from '../../../../lib/oge-vault-workspace-routing.js';
-import { getVaultNoteClient, listVaultNotePage, readVaultNote, readVaultNoteBlob, saveVaultNote } from '../../../../lib/oge-vault-notes.js';
+import { getVaultNoteClient, readVaultNote, readVaultNoteBlob, saveVaultNote } from '../../../../lib/oge-vault-notes.js';
 import { withVaultSubjectWrite, VaultSubjectLockedError } from '../../../../lib/oge-vault-subject-fence.js';
 import { VaultGitHubError } from '../../../../lib/oge-vault-github.js';
 
@@ -43,22 +44,6 @@ async function subjectFor(ctx, slug) {
     ownerId: ctx.owner.googleSub, slug,
   }, { projection: { name: 1 } });
 }
-const latestFirst = (a, b) => String(b.updatedAt || b.createdAt || '')
-  .localeCompare(String(a.updatedAt || a.createdAt || ''));
-
-// The tree paginator avoids the historical 500-note directory limit.
-// Snapshot changes during enumeration produce a conflict, not a misleading list.
-async function vaultSubjectNotes(client, subject) {
-  let cursor = null;
-  const collected = [];
-  do {
-    const page = await listVaultNotePage(client, { cursor, limit: 25 });
-    collected.push(...page.notes.filter((note) => note.subjectId === subject));
-    cursor = page.nextCursor;
-  } while (cursor);
-  return collected.sort(latestFirst);
-}
-
 export async function GET(request) {
   try {
     const ctx = await ownerFor(request);
@@ -71,28 +56,25 @@ export async function GET(request) {
     const offset = Number(params.get('offset') || '0');
     if (!Number.isSafeInteger(offset) || offset < 0 || offset > 10000 || !await subjectFor(ctx, subject))
       return json({ error: 'Select a valid subject.' }, 400);
-    let notes;
+    const selectedId = params.get('selected');
+    if (selectedId && !UUID.test(selectedId) && !ObjectId.isValid(selectedId)) return json({ error: 'Invalid selected note.' }, 400);
     if (vaultCaptureAvailable(ctx.owner)) {
       const client = await getVaultNoteClient(ctx.db, {
         ownerId: ctx.owner.googleSub, sessionVersion: ctx.owner.sessionVersion ?? 0,
-      });
-      notes = await vaultSubjectNotes(client, subject);
+      }, { readOnly: true });
+      return json(await indexedSubjectNotes(ctx.db, client, ctx.owner.googleSub, subject, offset, selectedId));
     } else {
       const cutover = await inspectLegacyCutoverForOwner(ctx.db, ctx.owner.googleSub,
         { extensionTokenHash: ctx.tokenHash });
       if (cutover.blocked) return legacyCutoverBlockedResponse(cutover, { headers: HEADERS });
-      notes = await ctx.db.collection('notes').find({ ownerId: ctx.owner.googleSub, subjectSlug: subject },
+      const notes = await ctx.db.collection('notes').find({ ownerId: ctx.owner.googleSub, subjectSlug: subject },
         { projection: { _id: 1, heading: 1, updatedAt: 1, createdAt: 1 } })
-        .sort({ updatedAt: -1, createdAt: -1 }).skip(offset).limit(6).toArray();
+        .sort({ updatedAt: -1, createdAt: -1, _id: 1 }).skip(offset).limit(6).toArray();
       return json({ notes: notes.slice(0, 5).map((note) => ({
         id: String(note._id), heading: note.heading,
         version: new Date(note.updatedAt || note.createdAt).toISOString(),
-      })), hasMore: notes.length > 5 });
+      })), hasMore: notes.length > 5, ...(selectedId ? { selectedExists: ObjectId.isValid(selectedId) && Boolean(await ctx.db.collection('notes').findOne({ _id: new ObjectId(selectedId), ownerId: ctx.owner.googleSub, subjectSlug: subject }, { projection: { _id: 1 } })) } : {}) });
     }
-    const slice = notes.slice(offset, offset + 6);
-    return json({ notes: slice.slice(0, 5).map((note) => ({
-      id: note.id, heading: note.heading, version: note.sha,
-    })), hasMore: slice.length > 5 });
   } catch (error) {
     if (error instanceof VaultGitHubError)
       return json({ error: 'Could not load notes. Reopen the selector and retry.' }, 503);
@@ -106,6 +88,9 @@ export async function POST(request) {
   try { data = JSON.parse(await readLimitedBody(request, 32 * 1024)); }
   catch (error) { return json({ error: error?.status === 413 ? 'Note is too large.' : 'Enter valid JSON.' }, error?.status || 400); }
   const content = typeof data?.content === 'string' ? data.content.trim() : '';
+  const operationId = data?.operationId;
+  if (operationId !== undefined && (typeof operationId !== 'string' || !/^[a-f0-9-]{36}$/i.test(operationId)))
+    return json({ error: 'Invalid save ID.' }, 400);
   const subject = data?.subjectSlug;
   const noteId = data?.noteId;
   const version = data?.version;
@@ -176,6 +161,9 @@ export async function POST(request) {
         _id: new ObjectId(noteId), ownerId: ctx.owner.googleSub, subjectSlug: subject,
       }, { session });
       if (!previous) return json({ error: 'Note not found in this subject.' }, 404);
+      if (operationId && previous.lastAppendId === operationId && previous.lastAppendBase === version && +previous.lastAppendAt === +previous.updatedAt && previous.answer.endsWith('\n\n' + content))
+        return json({ id: noteId, title: previous.heading, subject: selectedSubject.name,
+          version: previous.updatedAt.toISOString(), confirmed: true });
       if (new Date(previous.updatedAt || previous.createdAt).toISOString() !== version)
         return json({ error: 'This Note changed. Refresh the list before appending.' }, 409);
       const answer = previous.answer + '\n\n' + content;
@@ -184,7 +172,7 @@ export async function POST(request) {
       const updated = await collection.updateOne({
         _id: previous._id, ownerId: ctx.owner.googleSub, subjectSlug: subject,
         updatedAt: previous.updatedAt,
-      }, { $set: { answer, updatedAt },
+      }, { $set: { answer, updatedAt, ...(operationId && { lastAppendId: operationId, lastAppendBase: version, lastAppendAt: updatedAt }) },
         $push: { revisions: { $each: [{ heading: previous.heading, answer: previous.answer,
           savedAt: previous.updatedAt || previous.createdAt }], $slice: -20 } } }, { session });
       if (updated.matchedCount !== 1)

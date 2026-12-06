@@ -1685,3 +1685,27 @@ test('MCP subject retirement rejects a grant revoked during the fresh GitHub sca
     assert.equal(ctx.writes.length, 0);
   });
 });
+
+test('real MongoDB picker projects one subject page and verifies a selected note outside that page', realDatabase, async () => {
+  const { indexedSubjectNotes } = await import('../lib/note-picker-index.js');
+  const { cachePickerTitles } = await import('../lib/note-picker-titles.js');
+  await isolatedDatabase(async db => {
+    const owner = 'picker-user', repoId = 17, subject = randomUUID(), head = 'a'.repeat(40);
+    const client = { vault: { repoId }, branch: 'main', call: async path => {
+      assert.equal(path, '/git/ref/heads/main');
+      return { object: { sha: head } };
+    } };
+    const notes = Array.from({ length: 9 }, (_, i) => ({ id: randomUUID(), subjectId: subject,
+      sha: i.toString(16).padStart(40, '0'), heading: 'Note ' + i, updatedAt: new Date().toISOString() }));
+    await cachePickerTitles(db, owner, repoId, notes);
+    await db.collection('notePickerManifests').insertOne({ _id: JSON.stringify([owner, repoId]), head,
+      subjects: { [subject]: notes.map(note => ({ id: note.id, version: note.sha })) } });
+    const page = await indexedSubjectNotes(db, client, owner, subject, 5, notes[0].id);
+    assert.deepEqual(page.notes.map(note => note.id), notes.slice(5).map(note => note.id));
+    assert.equal(page.hasMore, false);
+    assert.equal(page.selectedExists, true);
+    const missing = await indexedSubjectNotes(db, client, owner, randomUUID(), 0, notes[0].id);
+    assert.equal(missing.selectedExists, false);
+    assert.deepEqual(missing.notes, []);
+  });
+});
