@@ -95,7 +95,7 @@ test('M69 client reuses existing temporary encrypted draft CAS and one explicit 
   assert.match(client, /await choose\(created\.slug\)/);
   assert.match(client, /setNoteId\(crypto\.randomUUID\(\)\)/);
   assert.match(client, /!text\.trim\(\)/);
-  assert.match(client, /Saved to GitHub\. Ready for your next note/);
+  assert.match(client, /Note saved\. Ready for your next note/);
   assert.match(client, /\/api\/vault\/drafts\?new=true&subject=/);
   assert.match(client, /method: 'PUT', cache: 'no-store'/);
   assert.match(client, /savedTo !== 'temporary-draft'/);
@@ -107,7 +107,7 @@ test('M69 client reuses existing temporary encrypted draft CAS and one explicit 
   assert.match(client, /\/api\/vault\/drafts\?id=/);
   assert.match(client, /&confirm=true&revision=/);
   assert.match(client, /method: 'POST', cache: 'no-store'/);
-  assert.match(client, /Check GitHub Save \(read-only\)/);
+  assert.match(client, /Check save status/);
   assert.doesNotMatch(client,
     /\/api\/quick-notes|\/api\/personal-quick-notes|\/api\/extension\/quick-note/);
   assert.doesNotMatch(client,

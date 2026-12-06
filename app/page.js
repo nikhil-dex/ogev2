@@ -70,14 +70,14 @@ export default async function HomePage() {
     { number: '11', group: 'PLAN', title: 'Study Calendar', description: 'See your study days, exams and upcoming deadlines.', href: '/calendar', icon: '▦' },
     ...(account.notesStorage === 'github' && filesReady ? [{
       number: '00', group: 'PERSONAL', title: 'Custom Pages',
-      description: 'Open HTML pages, PDFs and images from your own private GitHub Vault.',
+      description: 'Open HTML pages, PDFs and images from your library.',
       href: '/customs', icon: '▧',
     }] : []),
     ...modules.filter((item) => account.notesStorage !== 'github' ||
       (item.href !== '/revision' && item.href !== '/revision-history')),
     ...(account.notesStorage === 'github' && vaultNotesReady ? [{
       number: '08', group: 'REVIEW', title: 'Revision',
-      description: 'Practice committed GitHub Notes with spaced-repetition due dates.',
+      description: 'Review your saved notes when they are due for practice.',
       href: '/vault/study', icon: '↻',
     }] : []),
     ...(account.notesStorage === 'github' && vaultNotesReady ? [{
@@ -92,7 +92,7 @@ export default async function HomePage() {
     }] : []),
     ...(filesReady ? [{
       number: '06', group: 'COLLECT', title: 'My Files',
-      description: 'Store documents, code, media and other files in your private GitHub Vault.',
+      description: 'Store documents, code, media and other files in your private library.',
       href: '/files', icon: '▣',
     }] : []),
     ...(process.env.OGE_LEARNING_TRACKS_PREVIEW === 'true' ? [{

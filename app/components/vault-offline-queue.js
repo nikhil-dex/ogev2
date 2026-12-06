@@ -7,7 +7,7 @@ import {
 
 async function read(response) {
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error || 'GitHub Vault request failed.');
+  if (!response.ok) throw new Error(body.error || 'Could not reach your notes.');
   return body;
 }
 
@@ -48,7 +48,7 @@ export default function VaultOfflineQueue({ ownerId, repoId, notesApi, onSynced 
       if (response.status === 404) return null;
       return await read(response);
     } catch (err) {
-      throw new Error('Cannot verify this Note with GitHub. Reconnect before syncing.', { cause: err });
+      throw new Error('Cannot verify this Note online. Reconnect before syncing.', { cause: err });
     }
   }
 
@@ -68,7 +68,7 @@ export default function VaultOfflineQueue({ ownerId, repoId, notesApi, onSynced 
     if (status === 'conflict' && !useOfflineVersion) return;
     if (status === 'conflict' && (!remote || selected.action !== 'update' ||
       remote.subjectSlug !== selected.subjectId ||
-      !window.confirm('Replace the newer GitHub Note with your offline version? GitHub will retain commit history.')))
+      !window.confirm('Replace the newer saved note with your offline version? Earlier versions will remain in note history.')))
       return;
     setBusy(true); setError('');
     try {
@@ -79,7 +79,7 @@ export default function VaultOfflineQueue({ ownerId, repoId, notesApi, onSynced 
         latest === null || latest.subjectSlug !== selected.subjectId ||
         (status !== 'conflict' && latest.sha !== selected.baseSha) ||
         (status === 'conflict' && latest.sha !== remote?.sha))
-        throw new Error('GitHub changed since your review. Check this Note again.');
+        throw new Error('The online version changed since your review. Check this Note again.');
       const payload = {
         subjectSlug: selected.subjectId, heading: selected.heading,
         answer: selected.answer, tags: selected.tags,
@@ -93,12 +93,12 @@ export default function VaultOfflineQueue({ ownerId, repoId, notesApi, onSynced 
       });
       const committed = await read(response);
       if (committed.id !== selected.id || !committed.sha)
-        throw new Error('GitHub did not confirm your Note version.');
+        throw new Error('Could not confirm your Note version.');
       setItems(removeVaultOfflineChange(window.localStorage, key, selected.id));
       setSelected(null); setRemote(null); setStatus('');
       window.dispatchEvent(new Event('oge:vault-offline-changed'));
       await onSynced();
-    } catch (err) { setError(err.message || 'No GitHub confirmation. Your local edit is retained.'); }
+    } catch (err) { setError(err.message || 'Save unconfirmed. Your local edit is retained.'); }
     finally { setBusy(false); }
   }
 
@@ -108,7 +108,7 @@ export default function VaultOfflineQueue({ ownerId, repoId, notesApi, onSynced 
     try {
       const latest = await currentGitHub(selected);
       if (!offlineMatchesGitHub(selected, latest))
-        throw new Error('GitHub changed. Review this Note again before removing the queue entry.');
+        throw new Error('The online version changed. Review this Note again before removing the queue entry.');
       setItems(removeVaultOfflineChange(window.localStorage, key, selected.id));
       setSelected(null); setRemote(null); setStatus('');
       window.dispatchEvent(new Event('oge:vault-offline-changed'));
@@ -119,7 +119,7 @@ export default function VaultOfflineQueue({ ownerId, repoId, notesApi, onSynced 
 
   function keepBoth() {
     if (!selected || status !== 'conflict' || busy ||
-        !window.confirm('Keep the current GitHub Note and create a separate Note from your offline text?')) return;
+        !window.confirm('Keep the current online note and create a separate Note from your offline text?')) return;
     try {
       const duplicate = { ...selected, id: crypto.randomUUID(),
         action: 'create', baseSha: null };
@@ -143,11 +143,11 @@ export default function VaultOfflineQueue({ ownerId, repoId, notesApi, onSynced 
   }
 
   if (!items.length && !error) return null;
-  return <section className="oge-module-section" aria-label="Pending offline GitHub Vault Notes">
+  return <section className="oge-module-section" aria-label="Pending offline notes">
     <div className="oge-section-heading"><div>
       <span className="oge-section-kicker">LOCAL BROWSER CHANGES · {online ? 'ONLINE' : 'OFFLINE'}</span>
       <h2>Offline Notes ({items.length})</h2>
-      <p>Saved in this browser until you review and sync to GitHub. Nothing syncs automatically.</p>
+      <p>Saved in this browser until you review and sync online. Nothing syncs automatically.</p>
     </div></div>
     {error && <p className="oge-form-error" role="alert">{error}</p>}
     {items.map((item) => <div key={item.id} className="hub-card oge-module-card">
@@ -162,14 +162,14 @@ export default function VaultOfflineQueue({ ownerId, repoId, notesApi, onSynced 
     </div>)}
     {selected && <div className="hub-card oge-module-card">
       <h3>Review: {selected.heading}</h3>
-      <p>{status === 'ready' ? 'GitHub is unchanged. You can save this version.' :
-        status === 'already-synced' ? 'GitHub already contains this exact Note. No second save is needed.' :
-        'Conflict: the GitHub Note was changed, deleted or recreated. Nothing will be overwritten automatically.'}</p>
+      <p>{status === 'ready' ? 'The online version is unchanged. You can save this version.' :
+        status === 'already-synced' ? 'This version is already saved online. No second save is needed.' :
+        'Conflict: the online note was changed, deleted or recreated. Nothing will be overwritten automatically.'}</p>
       <details open><summary>Your offline version</summary><p style={{ whiteSpace: 'pre-wrap' }}>{selected.answer}</p></details>
-      {remote && <details><summary>Current GitHub version</summary><p style={{ whiteSpace: 'pre-wrap' }}>{remote.answer}</p></details>}
+      {remote && <details><summary>Current online version</summary><p style={{ whiteSpace: 'pre-wrap' }}>{remote.answer}</p></details>}
       <div className="oge-settings-data-actions">
         {status === 'ready' && <button type="button" disabled={busy}
-          onClick={() => { void save(false); }}>Save reviewed version to GitHub</button>}
+          onClick={() => { void save(false); }}>Save reviewed version</button>}
         {status === 'already-synced' && <button type="button" disabled={busy}
           onClick={() => { void clearAlreadySaved(); }}>Confirm already saved &amp; clear pending</button>}
         {status === 'conflict' && <button type="button" disabled={busy}
@@ -177,10 +177,10 @@ export default function VaultOfflineQueue({ ownerId, repoId, notesApi, onSynced 
         {status === 'conflict' && remote && selected.action === 'update' &&
           remote.subjectSlug === selected.subjectId &&
           <button type="button" disabled={busy} onClick={() => { void save(true); }}>
-            Use my offline version (replace current GitHub Note)
+            Use my offline version (replace current online note)
           </button>}
         <button type="button" disabled={busy} onClick={() => discard(selected)}>
-          Keep GitHub / discard offline edit</button>
+          Discard offline edit</button>
       </div>
     </div>}
   </section>;

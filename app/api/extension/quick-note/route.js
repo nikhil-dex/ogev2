@@ -83,7 +83,7 @@ export async function POST(request) {
       // builds must not silently create another permanent MongoDB copy for
       // an owner already using GitHub Notes.
       if (vaultCaptureAvailable(live)) return json({
-        error: 'Your Notes now save to GitHub Vault. Update the extension and choose a subject.',
+        error: 'Update the extension and choose a subject to save this note.',
       }, 409);
       // An extension token is not GitHub Vault authorization. In staging,
       // never fall back to writing permanent MongoDB content for an account

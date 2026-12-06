@@ -14,12 +14,8 @@ export async function saveNewsInterests(formData) {
   if (typeof ownerId !== 'string' || !ownerId) redirect('/register');
 
   const fromSettings = formData.get('returnTo') === '/settings';
-  const storageChoice = fromSettings ? null : formData.get('notesStorage');
-  // Storage choice alone must never complete onboarding before module choices.
   if (!fromSettings && formData.get('wizardComplete') !== 'true')
-    throw new Error('Finish the homepage module selection step before connecting GitHub.');
-  if (!fromSettings && !['mongodb', 'github'].includes(storageChoice))
-    throw new Error('Choose MongoDB or GitHub Vault to store your Notes.');
+    throw new Error('Choose your homepage modules before finishing setup.');
 
   const action = formData.get('action');
   const submitted = action === 'skip' ? [] : formData.getAll('interest');
@@ -37,11 +33,12 @@ export async function saveNewsInterests(formData) {
 
   const db = await getDatabase();
   const accountFilter = ownerMutationFilter(ownerId, { sessionVersion: session.user.sessionVersion });
+  if (!fromSettings) accountFilter.onboardingComplete = { $ne: true };
   const result = await db.collection('users').updateOne(
     accountFilter,
-    { $set: { newsInterests: interests, ...(fromSettings ? {} : { notesStorage: storageChoice, homeModules: selectedModules, optionalFeatures: selectedFeatures, onboardingComplete: true }), updatedAt: new Date() } },
+    { $set: { newsInterests: interests, ...(fromSettings ? {} : { notesStorage: 'github', homeModules: selectedModules, optionalFeatures: selectedFeatures, onboardingComplete: true }), updatedAt: new Date() } },
   );
   if (result.matchedCount !== 1) redirect('/register');
-  if (!fromSettings && storageChoice === 'github') redirect('/vault?setup=onboarding');
-  redirect(fromSettings ? '/settings' : '/');
+  if (!fromSettings) redirect('/vault?setup=onboarding');
+  redirect('/settings');
 }

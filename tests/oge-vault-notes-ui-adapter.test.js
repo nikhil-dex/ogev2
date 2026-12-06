@@ -61,7 +61,7 @@ test('familiar GitHub editor warns before losing unsaved changes', async () => {
   assert.match(page, /editorInitialRef = useRef\(null\)/);
   assert.match(page, /hasUnsavedEditorChanges = useCallback/);
   assert.match(page, /window\.addEventListener\('beforeunload', guard\)/);
-  assert.match(page, /Discard unsaved GitHub note edits\?/);
+  assert.match(page, /Discard unsaved note edits\?/);
   assert.match(page, /onClick=\{closeNoteEditor\}/);
   assert.match(page, /if \(event\.target === event\.currentTarget\) closeNoteEditor\(\)/);
   assert.match(page, /editorInitialRef\.current = null/);

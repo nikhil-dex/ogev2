@@ -59,7 +59,7 @@ test('M104 quick capture lets new users create a subject and write immediately',
   assert.match(client, /subjects\.length !== 1 \|\| subjectId \|\| noteId/);
   assert.match(client, /void choose\(subjects\[0\]\.slug\)/);
   assert.match(page, /notesHref="\/vault\/notes"/);
-  assert.match(client, /Saved to GitHub\. Ready for your next note/);
+  assert.match(client, /Note saved\. Ready for your next note/);
   assert.match(client, /!text\.trim\(\)/);
   assert.match(client, /\/api\/vault\/notes-main/);
   assert.doesNotMatch(client, /\/api\/notes['"?]/);

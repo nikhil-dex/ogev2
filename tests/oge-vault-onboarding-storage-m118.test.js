@@ -35,18 +35,16 @@ test('M118 GitHub choice has no legacy content fallback before or after setup', 
   assert.equal(legacyNotesWorkspaceDestination(vaultLegacyCutoverDecision(ready, { env })), 'vault');
 });
 
-test('M118 onboarding wizard offers required storage and skippable news', async () => {
+test('M118 onboarding wizard uses GitHub by default and skippable news', async () => {
   const page = await read('../app/onboarding/page.js');
   const wizard = await read('../app/onboarding/onboarding-wizard.js');
   const action = await read('../app/onboarding/actions.js');
   assert.match(page, /<OnboardingWizard/);
-  assert.match(wizard, /Oge Cloud/);
-  assert.match(wizard, /My GitHub Repository/);
-  assert.match(wizard, /temporary autosave|temporarily autosave/);
+  assert.doesNotMatch(wizard, /notesStorage|MongoDB|Choose where Notes live/);
   assert.match(wizard, /Skip news/);
   assert.match(wizard, /Choose later/);
-  assert.match(wizard, /name="notesStorage" value=\{storage\}/);
-  assert.match(action, /\['mongodb', 'github'\]\.includes\(storageChoice\)/);
+  assert.doesNotMatch(action, /formData.get\('notesStorage'\)/);
+  assert.match(action, /notesStorage: 'github'/);
   assert.match(action, /homeModules: selectedModules, optionalFeatures: selectedFeatures, onboardingComplete: true/);
   assert.match(action, /redirect\('\/vault\?setup=onboarding'\)/);
   assert.match(action, /ownerMutationFilter\(ownerId, \{ sessionVersion: session\.user\.sessionVersion \}\)/);
@@ -77,7 +75,7 @@ test('M118 signed Notes, Quick Notes, AirNotes and API routes honor storage choi
   assert.match(settings, /name="returnTo" value="\/settings"/);
 });
 
-test('M118 fresh signups must pick storage before writing any Notes', async () => {
+test('M118 fresh signups use GitHub and old unfinished signups can resume onboarding', async () => {
   const choiceRequired = { notesStorage: 'unselected' };
   assert.equal(vaultLegacyCutoverDecision(choiceRequired, { env: {} }).code,
     'notes-storage-choice-required');
@@ -86,7 +84,7 @@ test('M118 fresh signups must pick storage before writing any Notes', async () =
     vaultLegacyCutoverDecision(choiceRequired, { env: {} })), 'blocked');
   const auth = await read('../auth.js');
   const layout = await read('../app/notes/layout.js');
-  assert.match(auth, /notesStorage: 'unselected'/);
+  assert.match(auth, /notesStorage: 'github'/);
   assert.match(layout, /decision.code === 'notes-storage-choice-required'/);
   assert.match(layout, /redirect\('\/onboarding'\)/);
 });

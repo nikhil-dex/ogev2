@@ -134,7 +134,7 @@ export default function StandaloneVaultEditor({ ownerId, repoId }) {
       revisionRef.current = next;
       lastDraftTextRef.current = text;
       setRevision(next);
-      setStatus('Encrypted temporary draft saved. Press Save to commit to GitHub.');
+      setStatus('Draft saved. Press Save note to finish.');
       return next;
     });
     queueRef.current = operation;
@@ -244,7 +244,7 @@ export default function StandaloneVaultEditor({ ownerId, repoId }) {
             baseContent: '', content: text,
           });
           resetDraft(selected.revision, selected.draft.content);
-          setStatus('Unfinished encrypted draft recovered. Save explicitly to GitHub.');
+          setStatus('Unfinished encrypted draft recovered. Press Save note to finish.');
         }
       } else {
         let pointer = null;
@@ -259,7 +259,7 @@ export default function StandaloneVaultEditor({ ownerId, repoId }) {
             baseContent: '', content: local.content,
           });
           resetDraft(0, null);
-          setStatus('Local capture recovered. Verify encrypted autosave before GitHub Save.');
+          setStatus('Local capture recovered. Review your draft before saving.');
         }
       }
     } catch (failure) {
@@ -315,7 +315,7 @@ export default function StandaloneVaultEditor({ ownerId, repoId }) {
         if (pending?.draft?.baseSha !== current.sha ||
             typeof pending?.draft?.content !== 'string' ||
             !Number.isSafeInteger(pending.revision) || pending.revision < 1)
-          throw new Error('Encrypted draft has a different GitHub revision. Preserve and review it.');
+          throw new Error('Encrypted draft has a different saved version. Preserve and review it.');
         if (!window.confirm('An unsynced encrypted draft exists. Restore it?')) return;
         text = pending.draft.content;
         nextRev = pending.revision;
@@ -393,7 +393,7 @@ export default function StandaloneVaultEditor({ ownerId, repoId }) {
     catch (failure) { setError(failure.message); return; }
     if (current.baseSha && current.baseContent === text &&
         revisionRef.current === 0) {
-      setStatus('This entry is already committed to GitHub.');
+      setStatus('This entry is already saved.');
       return;
     }
     busyRef.current = true; setBusy(true); setError('');
@@ -420,16 +420,16 @@ export default function StandaloneVaultEditor({ ownerId, repoId }) {
           }),
         }));
       } catch {
-        setError('GitHub Save outcome unknown. Do NOT retry. Use read-only Check GitHub.');
+        setError('Save outcome unknown. Do NOT retry. Use Check save status.');
         return;
       }
       if (!currentCaptureMatchesPending(pending, saved)) {
-        setError('Save response could not prove current GitHub content. Use read-only Check GitHub.');
+        setError('Save response could not prove current GitHub content. Use Check save status.');
         return;
       }
       try { await verifyAndFinish(pending, saved.sha); }
       catch {
-        setError('GitHub content verified but draft cleanup uncertain. Use read-only Check GitHub.');
+        setError('GitHub content verified but draft cleanup uncertain. Use Check save status.');
       }
     } catch (failure) {
       setError(failure.message || 'Encrypted draft unavailable. Keep local copy.');
@@ -496,12 +496,10 @@ export default function StandaloneVaultEditor({ ownerId, repoId }) {
           <span className="oge-section-kicker">E4 · STAGING-ONLY PREVIEW</span>
           <h2 id="standalone-vault-heading">Private standalone captures</h2>
         </div>
-        <span className="oge-settings-pill">GitHub on explicit Save</span>
+        <span className="oge-settings-pill">Manual save</span>
       </div>
       <p className="oge-settings-description">
-        Quick Notes and AirNotes are separate GitHub Vault resources.
-        Autosave stores only temporary encrypted MongoDB drafts; pressing
-        Save is the only action that commits to private GitHub.
+        Your draft is saved as you type. Select Save note when you finish.
       </p>
       <div className="oge-note-editor-actions">
         <button type="button" className="oge-primary-link"
@@ -517,7 +515,7 @@ export default function StandaloneVaultEditor({ ownerId, repoId }) {
       </div>
       {kind && <>
         <p className="oge-settings-note">Selected: {kind === 'airnotes' ?
-          'AirNotes' : 'Quick Notes'}. Up to 300 committed entries are listed.</p>
+          'AirNotes' : 'Quick Notes'}. Up to 300 saved entries are listed.</p>
         <div className="oge-note-editor-actions">
           <button type="button" className="oge-primary-link"
             onClick={() => { void newEntry(); }}
@@ -528,7 +526,7 @@ export default function StandaloneVaultEditor({ ownerId, repoId }) {
             disabled={busy || blocked || uncertain}>Switch type</button>
           <button type="button" className="oge-signin"
             onClick={() => { void refreshList(); }}
-            disabled={busy || blocked || uncertain}>Refresh GitHub list</button>
+            disabled={busy || blocked || uncertain}>Refresh list</button>
         </div>
         <div className="oge-subject-list">
           {items.map((item) => <button type="button" key={item.id}
@@ -543,7 +541,7 @@ export default function StandaloneVaultEditor({ ownerId, repoId }) {
         <form className="oge-note-editor-form" onSubmit={save}>
           <label htmlFor="standalone-vault-body">
             {editor.kind === 'airnotes' ? 'AirNote' : 'Quick Note'} ·
-            {editor.baseSha ? ' GitHub revision' : ' New capture'}
+            {editor.baseSha ? ' saved version' : ' New capture'}
           </label>
           <textarea id="standalone-vault-body" className="oge-note-answer-input"
             value={editor.content} rows={12} maxLength={20000}
@@ -555,7 +553,7 @@ export default function StandaloneVaultEditor({ ownerId, repoId }) {
               Encrypted draft revision {revision}</span>
             <button type="submit" className="oge-primary-link"
               disabled={busy || blocked || uncertain}>
-              {busy ? 'Checking…' : 'Save to GitHub'}
+              {busy ? 'Checking…' : 'Save note'}
             </button>
           </div>
         </form>
@@ -564,7 +562,7 @@ export default function StandaloneVaultEditor({ ownerId, repoId }) {
       </>}
       {uncertain && <button type="button" className="oge-primary-link"
         disabled={busy} onClick={() => { void checkUnknown(); }}>
-        Check GitHub Save (read-only; no retry)
+        Check save status
       </button>}
       {blocked && <button type="button" className="oge-primary-link"
         disabled={busy} onClick={() => { void reviewBlockedDraft(); }}>

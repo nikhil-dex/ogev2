@@ -17,8 +17,8 @@ test('M121 actionable GitHub Save errors distinguish missing access from an unce
 test('M121 failed Save shows actionable feedback in the existing Notes modal and leaves draft', async () => {
   const page = await readFile(new URL('../app/notes/page.js', import.meta.url), 'utf8');
   assert.match(page, /vaultSaveFailureMessage\(err\)/);
-  assert.match(page, /GitHub Save not confirmed — keep your draft/);
-  assert.match(page, /Check your Vault connection/);
+  assert.match(page, /Save not confirmed — keep your draft/);
+  assert.match(page, /Check your connection/);
   assert.match(page, /if \(attemptedGitHubSave && hybridDrafts && vaultMode\)/);
   assert.match(page, /setNoteDialog\(false\)/);
   const api = await readFile(new URL('../app/api/vault/notes-main/route.js', import.meta.url), 'utf8');

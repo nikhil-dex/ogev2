@@ -122,7 +122,7 @@ test('M105 GitHub Notes UI searches unloaded pages without modifying storage or 
   assert.match(ui, /Search all notes/);
   assert.match(ui, /Stop search/);
   assert.match(ui, /No matches in loaded notes yet/);
-  assert.match(ui, /All GitHub Notes loaded/);
+  assert.match(ui, /All Notes loaded/);
   assert.match(ui, /searchScanRef\.current\?\.abort\(\)/);
   assert.match(ui, /event\.metaKey \|\| event\.ctrlKey/);
   assert.match(ui, /document\.getElementById\('noteForm'\)\?\.requestSubmit\(\)/);

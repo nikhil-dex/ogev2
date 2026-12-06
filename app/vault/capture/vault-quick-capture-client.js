@@ -18,7 +18,7 @@ async function responseJson(response) {
  * E1: owner-browser short capture to encrypted temporary Vault drafts.
  * GitHub is touched only by the explicit Save button, through the existing
  * signed, create-only, verified Notes batch API. Never silently replays an
- * uncertain GitHub Save or discards either browser/server draft on conflict.
+ * uncertain Save or discards either browser/server draft on conflict.
  */
 export default function VaultQuickCaptureClient({ ownerId, repoId }) {
   const [subjects, setSubjects] = useState([]);
@@ -135,7 +135,7 @@ export default function VaultQuickCaptureClient({ ownerId, repoId }) {
         setRevision(candidate.revision);
         savedSnapshotRef.current = recovered.matchesBrowserCopy
           ? recovered.text : recovered.serverText;
-        setStatus('Recovered temporary draft. Review before GitHub Save.');
+        setStatus('Recovered temporary draft. Review before saving.');
       } else if (pointer && !candidate) {
         let local = null;
         try { local = sessionStorage.getItem(vaultCaptureLocalKey(ownerId, repoId, pointer)); }
@@ -158,22 +158,22 @@ export default function VaultQuickCaptureClient({ ownerId, repoId }) {
             verifiedMissing, newId: crypto.randomUUID(),
           });
           if (recovery.alreadySaved) {
-            // Only an exact confirmed GitHub Note is enough to clear the
+            // Only an exact confirmed note is enough to clear the
             // duplicate browser copy. The actual Note stays on GitHub.
             try {
               sessionStorage.removeItem(vaultCapturePointer(ownerId, repoId, selected));
               sessionStorage.removeItem(vaultCaptureLocalKey(ownerId, repoId, pointer));
             } catch { /* Local cleanup is best effort. */ }
             setNoteId(recovery.noteId);
-            setStatus('This note was already saved to GitHub. Find it in All GitHub Notes.');
+            setStatus('This note was already saved. Find it in All Notes.');
           } else {
             setNoteId(recovery.noteId);
             setContent(recovery.text);
             setStatus(saved
-              ? 'Recovered newer browser text as a new Note. Your earlier GitHub Note is unchanged.'
+              ? 'Recovered newer browser text as a new Note. Your earlier note is unchanged.'
               : recovery.reuseId
                 ? 'Recovered browser text. You can keep writing and press Save.'
-                : 'Recovered browser text. Check GitHub Notes for a previous Save before committing.');
+                : 'Recovered browser text. Check Notes for a previous Save before saving.');
           }
         } else {
           // Empty or dismissed local recovery: prepare a separate new note.
@@ -277,7 +277,7 @@ export default function VaultQuickCaptureClient({ ownerId, repoId }) {
       revisionRef.current = next;
       savedSnapshotRef.current = text;
       setRevision(next);
-      setStatus('Encrypted temporary draft saved. Not yet committed to GitHub.');
+      setStatus('Draft saved. Press Save note to finish.');
       return next;
     });
     queueRef.current = op;
@@ -313,7 +313,7 @@ export default function VaultQuickCaptureClient({ ownerId, repoId }) {
       body: JSON.stringify({ id, revision: rev, sha }),
     }));
     if (result.confirmed !== true || result.cleared !== true)
-      throw new Error('GitHub Save verified but draft reconciliation remains pending.');
+      throw new Error('Save verified but draft reconciliation remains pending.');
     return result;
   }
 
@@ -329,7 +329,7 @@ export default function VaultQuickCaptureClient({ ownerId, repoId }) {
     revisionRef.current = 0; savedSnapshotRef.current = '';
     setBlocked(false); blockedRef.current = false;
     setUncertain(false); uncertainRef.current = false;
-    setStatus('Saved to GitHub. Ready for your next note in this subject.');
+    setStatus('Note saved. Ready for your next note in this subject.');
   }
 
   async function commit(event) {
@@ -356,11 +356,11 @@ export default function VaultQuickCaptureClient({ ownerId, repoId }) {
           }),
         }));
       } catch {
-        setError('GitHub Save outcome unknown. Do not press Save again. Use Check GitHub Save.');
+        setError('Save outcome unknown. Do not press Save again. Use Check save status.');
         return;
       }
       if (saved?.id !== noteId || !/^[a-f0-9]{40}$/i.test(saved?.sha || '')) {
-        setError('Unverified GitHub Save response. Use read-only recovery.');
+        setError('Unverified Save response. Check the save status.');
         return;
       }
       // Remember only the committed UUID, never a Note body, so the full
@@ -368,13 +368,13 @@ export default function VaultQuickCaptureClient({ ownerId, repoId }) {
       try {
         rememberRecentVaultNote(window.localStorage,
           recentVaultNotesKey(ownerId, repoId), saved.id);
-      } catch { /* The GitHub Save is confirmed even without local storage. */ }
+      } catch { /* The Save is confirmed even without local storage. */ }
       try {
         await reconcile(noteId, rev, saved.sha);
         clearSaved(noteId, subjectId);
       } catch {
-        setStatus('GitHub Save confirmed, but encrypted draft cleanup is pending.');
-        setError('Use Check GitHub Save to reconcile without another write.');
+        setStatus('Save confirmed, but encrypted draft cleanup is pending.');
+        setError('Use Check save status to reconcile without another write.');
       }
     } catch (e) {
       setError(e.message || 'Temporary draft unavailable. Keep your browser copy.');
@@ -392,7 +392,7 @@ export default function VaultQuickCaptureClient({ ownerId, repoId }) {
         { cache: 'no-store' },
       ));
       if (data?.confirmed !== true || !/^[a-f0-9]{40}$/i.test(data.sha || '')) {
-        setError('GitHub Save not proven. No retry was performed. Keep this draft for operator review.');
+        setError('Save not proven. No retry was performed. Keep this draft for review.');
         return;
       }
       await reconcile(noteId, revisionRef.current, data.sha);
@@ -402,7 +402,7 @@ export default function VaultQuickCaptureClient({ ownerId, repoId }) {
       } catch { /* Optional browser navigation hint. */ }
       clearSaved(noteId, subjectId);
     } catch {
-      setError('Read-only GitHub verification or cleanup unavailable. Keep the draft; no GitHub retry occurred.');
+      setError('Could not verify the save. Keep your draft.');
     } finally { busyRef.current = false; setBusy(false); }
   }
 
@@ -460,7 +460,7 @@ export default function VaultQuickCaptureClient({ ownerId, repoId }) {
       </form>
       {uncertain && <button type="button" className="oge-primary-link"
         onClick={() => { void checkUnknown(); }} disabled={busy}>
-        Check GitHub Save (read-only)
+        Check save status
       </button>}
       <p className="oge-settings-note" role="status">{status}</p>
       {error && <p className="oge-form-error" role="alert">{error}</p>}

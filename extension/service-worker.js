@@ -201,9 +201,9 @@ async function handleAction(message, sender) {
       }),
     });
     if (data.id !== message.captureId || data.confirmed !== true || data.destination !== 'vault')
-      throw new Error('GitHub Save was not confirmed. Keep your editor copy.');
+      throw new Error('Could not confirm the save. Keep your text and check the note.');
     if (!/^[a-f0-9]{40}$/i.test(data.sha || ''))
-      throw new Error('GitHub Save returned no revision. Your editor copy is retained.');
+      throw new Error('Could not verify the saved version. Your text is still here.');
     return { id: data.id, sha: data.sha, title: data.title,
       subject: data.subject, destination: 'vault',
       confirmed: true, alreadySaved: data.alreadySaved === true };

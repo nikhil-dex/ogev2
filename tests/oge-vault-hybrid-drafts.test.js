@@ -127,8 +127,8 @@ test('familiar Notes hybrid editor is opt-in and preserves legacy production mod
   assert.match(page, /setMessage\('Note saved successfully\.'\)/);
   assert.match(page, /newer or unchecked draft retained/);
   assert.match(page, /hybridGenerationRef\.current \+= 1/);
-  assert.match(page, /GitHub Save confirmed — newer or unchecked draft retained/);
-  assert.match(page, /Draft pending — GitHub confirmation needed/);
+  assert.match(page, /Save confirmed — newer or unchecked draft retained/);
+  assert.match(page, /Draft pending — save confirmation needed/);
   assert.match(page, /method: 'DELETE'/);
   assert.match(vaultPage, /OGE_VAULT_HYBRID_DRAFT_PREVIEW === 'true'/);
   assert.match(vaultPage, /vaultOwnerId=\{session\.user\.id\}/);
@@ -137,7 +137,7 @@ test('familiar Notes hybrid editor is opt-in and preserves legacy production mod
   assert.match(api, /export async function DELETE\(request\) \{/);
   assert.match(api, /return POST\(request\)/);
   assert.match(page, /cleaned\?\.confirmed !== true \|\| cleaned\.cleared !== true/);
-  assert.match(page, /GitHub saved — draft cleanup pending/);
+  assert.match(page, /Note saved — draft cleanup pending/);
   // A lost DELETE response can be replayed only through GitHub-verified
   // receipt reconciliation; never retry the full note Save or close on
   // an unconfirmed cleanup.
@@ -149,5 +149,5 @@ test('familiar Notes hybrid editor is opt-in and preserves legacy production mod
   assert.match(normalSave, /cleaned\?\.confirmed !== true \|\| cleaned\.cleared !== true/);
   assert.match(normalSave, /return;/);
 
-  assert.match(page, /GitHub saved — newer browser draft retained/);
+  assert.match(page, /Note saved — newer browser draft retained/);
 });

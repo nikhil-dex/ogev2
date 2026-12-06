@@ -122,10 +122,10 @@ export default async function SettingsPage() {
               <span className="oge-settings-pill">{vaultConnected ? 'Connected' : vaultEnabled ? 'Ready to connect' : 'Setup required'}</span>
             </div>
             <p className="oge-settings-description">{vaultConnected
-              ? 'Your private GitHub Vault is connected. Open the Vault page to see the repository and GitHub Notes workspace.'
-              : 'Connect a private GitHub repository for committed Notes. The Vault setup page has an installation link, an authorization button and connection status.'}</p>
-            <p className="oge-settings-note">Notes storage selected: <strong>{user.notesStorage === 'github' ? 'GitHub Vault' : user.notesStorage === 'mongodb' ? 'MongoDB' : 'Existing workspace / not yet selected'}</strong>. Connecting a GitHub repository does not automatically move previously saved MongoDB Notes or change a MongoDB storage selection.</p>
-            <Link className="oge-primary-link" href="/vault">{vaultConnected ? 'Manage my connected GitHub Vault →' : 'Set up GitHub Vault →'}</Link>
+              ? 'Your account is connected and ready to save notes.'
+              : 'Connect your GitHub account to start saving notes.'}</p>
+            {user.notesStorage === 'mongodb' && <p className="oge-settings-note">Your notes are in your original workspace. Connecting GitHub keeps them there.</p>}
+            <Link className="oge-primary-link" href="/vault">{vaultConnected ? 'Manage connection →' : 'Connect GitHub →'}</Link>
             {!vaultConnected && !vaultEnabled && <p className="oge-settings-note" role="status">The GitHub connection button will be unavailable until Oge&apos;s GitHub App is configured on this server. Open the setup page for the configuration guide.</p>}
           </section>
 

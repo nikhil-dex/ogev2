@@ -191,7 +191,7 @@ test('M114 explicit separate-Note choice keeps text but uses a fresh GitHub Note
   assert.equal(editor.ctx.pendingSavedUpdate, null);
   assert.equal(editor.ctx.noteNewCapture.hidden, true);
   assert.match(editor.ctx.noteSave.textContent, /Save to selected subject/);
-  assert.match(editor.events.at(-1).message, /earlier GitHub Note is unchanged/);
+  assert.match(editor.events.at(-1).message, /earlier note is unchanged/);
 
   await editor.save();
   assert.deepEqual(calls.map((c) => c.action),

@@ -60,7 +60,7 @@ test('M112 actual Notes page opens the reader, selects subject, and reports unav
   assert.match(src, /openedDeepLinkRef\.current !== direct\.id/);
   assert.match(src, /setReaderNote\(direct\)/);
   assert.match(src, /setShareMenuOpen\(false\)/);
-  assert.match(src, /Could not open the linked GitHub Note/);
+  assert.match(src, /Could not open the linked Note/);
   assert.match(src, /role="dialog" aria-modal="true" aria-labelledby="readerTitle"/);
   assert.match(src, /onClick=\{\(\) => editNote\(readerNote\)\}/);
 });

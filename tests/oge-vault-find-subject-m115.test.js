@@ -110,7 +110,7 @@ test('M115 UI offers a subject-specific search only when it really has unloaded 
   assert.match(ui, /scanRemainingVaultNotes\(\{ subjectOnly: true \}\)/);
   assert.match(ui, /No Notes from this subject loaded yet/);
   assert.match(ui, /Find older Notes in this subject/);
-  assert.match(ui, /All GitHub Notes checked\. There are no older Notes for this subject/);
+  assert.match(ui, /All Notes checked\. There are no older Notes for this subject/);
   assert.match(ui, /!globalSearch && !favoritesOnly && !selectedTag/);
   assert.match(ui, /nextNotesCursor && !query\.trim\(\)/);
   assert.match(ui, /Add a note/);
