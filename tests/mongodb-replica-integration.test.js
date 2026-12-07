@@ -1709,3 +1709,26 @@ test('real MongoDB picker projects one subject page and verifies a selected note
     assert.deepEqual(missing.notes, []);
   });
 });
+
+test('Android grant is single-use and reflects desktop setup and account revocation', realDatabase, async () => {
+  const { issueGrant, exchangeGrant, readAndroidProfile, tokenFilter } = await import('../lib/android-session.js');
+  const { newAuthorizationCode, verifierChallenge } = await import('../lib/extension-authorization.js');
+  await isolatedDatabase(async db => {
+    const owner = { googleSub: 'android-owner', sessionVersion: epochA };
+    const users = db.collection('users');
+    await users.insertOne({ ...owner, notesStorage: 'github', email: 'student@example.invalid' });
+    const verifier = newAuthorizationCode();
+    const code = await issueGrant(db, { user: { id: owner.googleSub, authProvider: 'google', sessionVersion: epochA },
+      expires: new Date(Date.now() + 600000).toISOString() }, verifierChallenge(verifier));
+    assert.equal(await exchangeGrant(db, code, newAuthorizationCode()), null);
+    const results = await Promise.all([exchangeGrant(db, code, verifier), exchangeGrant(db, code, verifier)]);
+    const tokens = results.filter(Boolean);
+    assert.equal(tokens.length, 1);
+    const profile = () => readAndroidProfile(db, tokenFilter('Bearer ' + tokens[0]));
+    assert.equal((await profile()).setupRequired, true);
+    await users.updateOne(owner, { $set: { onboardingComplete: true, 'vault.repoId': 17 } });
+    assert.equal((await profile()).setupRequired, false);
+    await users.updateOne(owner, { $set: { sessionVersion: epochB } });
+    assert.equal(await profile(), null);
+  });
+});
