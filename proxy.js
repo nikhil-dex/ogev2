@@ -25,7 +25,7 @@ export default auth((request) => {
   const { pathname } = request.nextUrl;
   if (pathname.startsWith('/api/auth/')) return secure(NextResponse.next());
   // MCP authenticates individual tool calls with its own scoped bearer grant.
-  if (['/api/android/exchange', '/api/android/session'].includes(pathname)) return secure(NextResponse.next());
+  if (['/api/android/password', '/api/android/exchange', '/api/android/session'].includes(pathname)) return secure(NextResponse.next());
   if (pathname === '/.well-known/assetlinks.json' && request.method === 'GET') return secure(NextResponse.next());
   if (pathname === '/android/return' || pathname === '/android/open') return nextWithNonce(request);
   if (pathname === '/mcp') return secure(NextResponse.next());

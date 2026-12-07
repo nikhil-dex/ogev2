@@ -1732,3 +1732,24 @@ test('Android grant is single-use and reflects desktop setup and account revocat
     assert.equal(await profile(), null);
   });
 });
+
+test('Android module toggles preserve desktop choices and concurrent changes', realDatabase, async () => {
+  const { moduleUpdate, mobileModuleChoices } = await import('../lib/android-modules.js');
+  await isolatedDatabase(async db => {
+    const users = db.collection('users');
+    const { insertedId } = await users.insertOne({});
+    const owner = { _id: insertedId };
+    await Promise.all(['notes', 'calendar', 'news'].map(id => users.updateOne(owner, moduleUpdate(id, false))));
+    const user = await users.findOne(owner);
+    const choices = mobileModuleChoices(user);
+    assert.equal(choices.notes, false);
+    assert.equal(choices.calendar, false);
+    assert.equal(choices.news, false);
+    assert.equal(choices.dictionary, true);
+    assert.ok(user.homeModules.includes('revision'));
+    await users.updateOne(owner, { $set: { homeModules: [] } });
+    await users.updateOne(owner, moduleUpdate('notes', true));
+    assert.deepEqual((await users.findOne(owner)).homeModules, ['notes']);
+    assert.equal(moduleUpdate('backup', false), null);
+  });
+});
