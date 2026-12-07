@@ -1698,7 +1698,7 @@ test('real MongoDB picker projects one subject page and verifies a selected note
     const notes = Array.from({ length: 9 }, (_, i) => ({ id: randomUUID(), subjectId: subject,
       sha: i.toString(16).padStart(40, '0'), heading: 'Note ' + i, updatedAt: new Date().toISOString() }));
     await cachePickerTitles(db, owner, repoId, notes);
-    await db.collection('notePickerManifests').insertOne({ _id: JSON.stringify([owner, repoId]), head,
+    await db.collection('notePickerManifests').insertOne({ _id: JSON.stringify([owner, repoId]), head, orderVersion: 2,
       subjects: { [subject]: notes.map(note => ({ id: note.id, version: note.sha })) } });
     const page = await indexedSubjectNotes(db, client, owner, subject, 5, notes[0].id);
     assert.deepEqual(page.notes.map(note => note.id), notes.slice(5).map(note => note.id));
