@@ -1,4 +1,4 @@
-import { auth } from '../../../../../auth.js';
+import { notesViewAuth as auth } from '../../../../../lib/notes-view-auth.js';
 import { getDatabase } from '../../../../../lib/mongodb.js';
 import { readLimitedBody } from '../../../../../lib/read-limited-body.js';
 import { checkOwnerMutationLimit, rateLimitResponse } from '../../../../../lib/rate-limit.js';

@@ -1,4 +1,4 @@
-import { auth } from '../../../../auth.js';
+import { notesViewAuth as auth } from '../../../../lib/notes-view-auth.js';
 import { getDatabase } from '../../../../lib/mongodb.js';
 import { ownerMutationFilter } from '../../../../lib/active-owner-mutation.js';
 import { optionalFeatureEnabled } from '../../../../lib/optional-features.js';
