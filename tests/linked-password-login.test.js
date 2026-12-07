@@ -67,3 +67,32 @@ test('wrong password and rate-limit failures never issue sessions', async () => 
   }
   assert.equal(state.attempts, 9);
 });
+
+test('Android can distinguish throttling and service failures from rejected credentials', async () => {
+  const { checkLinkedPassword } = await import('../lib/linked-password-login.js');
+  const { db, state } = fakeDatabase([]);
+  const check = () => checkLinkedPassword('student@example.org', 'wrong password', { database: async () => db });
+  assert.equal((await check()).status, 401);
+  state.attempts = 8;
+  const limited = await check();
+  assert.equal(limited.status, 429);
+  assert.ok(limited.retryAfter > 0);
+  assert.equal(limited.user, undefined);
+  const failed = await checkLinkedPassword('student@example.org', 'wrong password', { database: async () => { throw new Error(); } });
+  assert.equal(failed.status, 503);
+});
+
+test('native password grant is time-limited and bound to the authenticated account version', async () => {
+  const { passwordGrant, tokenFilter } = await import('../lib/android-session.js');
+  let row;
+  const db = { collection: () => ({ createIndex: async () => {}, insertOne: async doc => { row = doc; } }) };
+  const start = Date.now();
+  const token = await passwordGrant(db, { id: 'owner', sessionVersion: 0 });
+  const filter = tokenFilter('Bearer ' + token);
+  assert.equal(filter._id, row._id);
+  assert.equal(filter.tokenHash, row.tokenHash);
+  assert.equal(row.owner, 'owner');
+  assert.equal(row.version, 0);
+  assert.ok(+row.expiresAt >= start + 8 * 3600000 && +row.expiresAt <= Date.now() + 8 * 3600000);
+  assert.ok(!Object.values(row).includes(token));
+});
