@@ -25,6 +25,9 @@ export default auth((request) => {
   const { pathname } = request.nextUrl;
   if (pathname.startsWith('/api/auth/')) return secure(NextResponse.next());
   // MCP authenticates individual tool calls with its own scoped bearer grant.
+  if (['/api/android/exchange', '/api/android/session'].includes(pathname)) return secure(NextResponse.next());
+  if (pathname === '/.well-known/assetlinks.json' && request.method === 'GET') return secure(NextResponse.next());
+  if (pathname === '/android/return' || pathname === '/android/open') return nextWithNonce(request);
   if (pathname === '/mcp') return secure(NextResponse.next());
   // OAuth discovery and token exchange have independent validation, not cookie auth.
   if (request.method === 'GET' && ['/.well-known/oauth-authorization-server', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(pathname)) return secure(NextResponse.next());
@@ -42,7 +45,7 @@ export default auth((request) => {
   const isPublic = PUBLIC_PATHS.has(pathname);
   if (!request.auth && !isPublic) {
     const login = new URL('/register', request.nextUrl.origin);
-    if (pathname === '/extension/authorize' || pathname === '/chatgpt/authorize') login.searchParams.set('extensionReturn', pathname + request.nextUrl.search);
+    if (pathname === '/extension/authorize' || pathname === '/chatgpt/authorize' || pathname === '/android/authorize') login.searchParams.set('extensionReturn', pathname + request.nextUrl.search);
     return secure(NextResponse.redirect(login));
   }
   if (request.auth && pathname === '/register') {
