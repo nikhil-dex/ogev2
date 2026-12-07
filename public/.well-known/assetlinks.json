@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "in.noyau.oge",
+    "sha256_cert_fingerprints": ["74:E6:DB:4F:F7:C9:00:60:D9:CE:0D:69:21:07:79:57:95:71:12:EA:6B:73:CC:8C:A4:0A:F7:0B:E9:5C:28:05:9E"]
+  }
+}]

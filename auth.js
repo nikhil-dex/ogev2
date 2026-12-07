@@ -131,6 +131,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         // Timestamp is minted server-side on fresh Google authentication.
         // Old sessions without this claim must reauthenticate for deletion.
         session.user.authenticatedAt = typeof token.authenticatedAt === 'number' ? token.authenticatedAt : null;
+        if (token.authProvider === 'credentials') session.user.passwordSignedInAt = token.passwordSignedInAt;
         session.user.authProvider = typeof token.authProvider === 'string' ? token.authProvider : null;
       }
       return session;
