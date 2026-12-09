@@ -169,7 +169,7 @@ test('M116 refuses missing GitHub revision or malformed confirmed Notes', () => 
 test('M116 real Notes page promotes a confirmed first Save to editable PUT state', async () => {
   const ui = await readFile(new URL('../app/notes/page.js', import.meta.url), 'utf8');
   assert.match(ui, /stageVaultFollowupSave\(notes, note, liveEditorRef\.current\)/);
-  assert.match(ui, /setNotes\(\(existing\) => mergeRecentVaultNotes\(existing, \[note\]\)\)/);
+  assert.match(ui, /setNotes\(\(existing\) => mergeSavedVaultNote\(existing, note\)\)/);
   assert.match(ui, /setEditingId\(followup\.editingId\)/);
   assert.match(ui, /setNewDraftId\(followup\.newDraftId\)/);
   assert.match(ui, /editorInitialRef\.current = followup\.baseline/);

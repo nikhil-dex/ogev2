@@ -216,7 +216,7 @@ test('original navigation scenario reuses Notes data and browser reload starts a
  const request=async()=>json(++calls);
  const create=()=>createSessionApiCache({origin,now:()=>time,request});
  let cache=create();
- const notes='/api/vault/notes-main?paged=true&limit=20';
+ const notes='/api/vault/notes-main?paged=true&limit=20&order=created-desc';
  const tracks='/api/learning-tracks';
  const read=async path=>(await (await cache.fetch(path)).json()).n;
  // First Notes visit, followed by the first Learning Tracks visit.

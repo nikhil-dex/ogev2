@@ -3,6 +3,7 @@ import { getDatabase } from '../../../../lib/mongodb.js';
 import { readLimitedBody } from '../../../../lib/read-limited-body.js';
 import { checkOwnerMutationLimit, rateLimitResponse } from '../../../../lib/rate-limit.js';
 import { getVaultNoteClient, listVaultNotes, listVaultNotePage, readVaultNote } from '../../../../lib/oge-vault-notes.js';
+import { orderVaultFilesByCreation } from '../../../../lib/note-picker-index.js';
 import { commitVaultNoteBatch } from '../../../../lib/oge-vault-batch.js';
 import { VaultGitHubError } from '../../../../lib/oge-vault-github.js';
 import { withVaultSubjectWrite, VaultSubjectLockedError } from '../../../../lib/oge-vault-subject-fence.js';
@@ -92,7 +93,13 @@ export async function GET(request) {
     }
     if (params.get('paged') === 'true') {
       const limit = params.has('limit') ? Number(params.get('limit')) : 20;
-      const page = await listVaultNotePage(ctx.client, { limit, cursor: params.get('cursor') });
+      const cursor = params.get('cursor');
+      const page = params.get('order') === 'created-desc'
+        ? await listVaultNotePage(ctx.client, {
+          limit, cursor, subject,
+          orderByCreation: (files, selected) => orderVaultFilesByCreation(ctx.db, ctx.client, ctx.ownerId, files, selected),
+        })
+        : await listVaultNotePage(ctx.client, { limit, cursor });
       return json({ ...page, notes: page.notes
         .filter((note) => !subject || note.subjectId === subject).map(legacyVaultNote) });
     }

@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
 import { listVaultNotePage, validatedNote } from '../lib/oge-vault-notes.js';
 import { VaultGitHubError } from '../lib/oge-vault-github.js';
+import { orderVaultFilesByCreation } from '../lib/note-picker-index.js';
+import { pickerTitleKey } from '../lib/note-picker-titles.js';
+import { compareNotes, readerSequenceForNote } from '../lib/oge-note-reader-sequence.js';
 
 const sha = (text) => createHash('sha1').update(text).digest('hex');
 const subjectId = randomUUID();
@@ -56,6 +59,67 @@ test('Git tree pages traverse 1201 private notes without truncation or duplicate
   assert.equal(total, 1201);
   assert.equal(unique.size, 1201);
   assert.equal(f.requests.filter((path) => path.startsWith('/git/blobs/')).length, 1201);
+});
+
+test('creation order is strict across pages even for edited, pinned and previously indexed notes', async () => {
+  const f = fixture(0);
+  const repoId = 17;
+  const ownerId = 'owner';
+  f.client.vault = { repoId };
+  const date = (day) => '2026-12-' + day + 'T00:00:00.000Z';
+  const rows = new Map();
+  function addNote(suffix, createdAt, updatedAt, pinned = false, subject = subjectId) {
+    const id = '00000000-0000-4000-8000-00000000000' + suffix;
+    const note = validatedNote({ subjectId: subject, heading: 'Note ' + suffix, answer: 'Body', createdAt, pinned },
+      { id, now: updatedAt });
+    const text = JSON.stringify(note);
+    const version = sha(text);
+    f.entries.push({ path: 'notes/' + id + '.json', type: 'blob', sha: version });
+    f.blobs.set(version, { encoding: 'base64', content: Buffer.from(text).toString('base64') });
+    rows.set(pickerTitleKey(ownerId, repoId, id), { id, version, updatedAt });
+    return id;
+  }
+  const olderSubject = randomUUID();
+  const oldest = addNote('1', date('01'), date('09'), true, olderSubject);
+  const middle = addNote('2', date('02'), date('08'), false, olderSubject);
+  const newest = addNote('3', date('03'), date('03'));
+  const tied = addNote('4', date('03'), date('05'));
+  const db = { collection(name) {
+    assert.equal(name, 'notePickerTitles');
+    return {
+      find: ({ _id }) => ({ toArray: async () => _id.$in.map(key => rows.get(key)).filter(Boolean) }),
+      bulkWrite: async writes => {
+        for (const { updateOne } of writes) rows.set(updateOne.filter._id, updateOne.update.$set);
+      },
+    };
+  } };
+  const orderByCreation = (files, subject) => orderVaultFilesByCreation(db, f.client, ownerId, files, subject);
+  const first = await listVaultNotePage(f.client, { limit: 2, orderByCreation });
+  assert.deepEqual(first.notes.map(note => note.id), [newest, tied]);
+  assert.ok([...rows.values()].every(row => row.createdAt && !('answer' in row)));
+  f.requests.length = 0;
+  const second = await listVaultNotePage(f.client, { limit: 2, cursor: first.nextCursor, orderByCreation });
+  assert.deepEqual(second.notes.map(note => note.id), [middle, oldest]);
+  assert.equal(second.nextCursor, null);
+  assert.equal(f.requests.filter(path => path.startsWith('/git/blobs/')).length, 2);
+  await assert.rejects(() => listVaultNotePage(f.client, { cursor: first.nextCursor }), TypeError);
+  f.requests.length = 0;
+  const subjectPage = await listVaultNotePage(f.client, { limit: 1, subject: olderSubject, orderByCreation });
+  assert.deepEqual(subjectPage.notes.map(note => note.id), [middle]);
+  assert.equal(subjectPage.total, 2);
+  assert.equal(subjectPage.libraryTotal, 4);
+  assert.equal(f.requests.filter(path => path.startsWith('/git/blobs/')).length, 1);
+  await assert.rejects(() => listVaultNotePage(f.client,
+    { orderByCreation, subject: subjectId, cursor: subjectPage.nextCursor }), TypeError);
+  const subjectEnd = await listVaultNotePage(f.client,
+    { limit: 1, orderByCreation, subject: olderSubject, cursor: subjectPage.nextCursor });
+  assert.deepEqual(subjectEnd.notes.map(note => note.id), [oldest]);
+  assert.equal(subjectEnd.nextCursor, null);
+  const notes = [...second.notes, ...first.notes].map(note => ({ ...note, subjectSlug: subjectId }));
+  assert.deepEqual(notes.sort((a, b) => compareNotes(a, b, 'created-desc')).map(note => note.id),
+    [newest, tied, middle, oldest]);
+  assert.deepEqual(readerSequenceForNote(notes[3], first.notes, notes, 'created-desc').map(note => note.id),
+    [newest, tied, middle, oldest]);
 });
 
 test('pagination aborts when GitHub head changed between pages', async () => {
