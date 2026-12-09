@@ -124,13 +124,14 @@ test('typing in focused widget resets idle clock before page shortcuts are stopp
   const shortcuts = script.slice(script.indexOf('  const stopPageShortcutsWhileTyping ='), script.indexOf('  // Header movement'));
   const listeners = new Map();
   const shadowListeners = new Map();
-  let now = 0, nextId = 0, hidden = false;
+  let now = 0, nextId = 0, hidden = false, running = false;
   const pending = new Map();
   const host = { style: {} };
   const shadow = { activeElement: { matches: () => true }, addEventListener: (name, fn) => {
     const list = shadowListeners.get(name) || []; list.push(fn); shadowListeners.set(name, list);
   } };
   const context = { host, shadow, panel: { classList: { contains: () => hidden } },
+    launcher: { classList: { contains: () => running } },
     window: { addEventListener: (name, fn, options) => {
       const list = listeners.get(name) || []; list.push({ fn, capture: options === true }); listeners.set(name, list);
     } },
@@ -169,4 +170,7 @@ test('typing in focused widget resets idle clock before page shortcuts are stopp
   hidden = true;
   vm.runInNewContext('wake()', context);
   advance(12000); assert.equal(host.style.opacity, '.38');
+  running = true;
+  vm.runInNewContext('wake()', context);
+  advance(12000); assert.equal(host.style.opacity, '1');
 });
