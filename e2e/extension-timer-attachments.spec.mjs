@@ -43,7 +43,11 @@ test.beforeEach(async ({ page }) => {
 test('the countdown stays visible on the O after closing the panel', async ({ page }) => {
   const launcher = page.locator('.launcher');
   const badge = launcher.locator('.launcher-timer');
+  const clock = launcher.locator('.launcher-clock');
+  const logo = launcher.locator('img');
   await expect(badge).toBeHidden();
+  await expect(clock).toBeHidden();
+  await expect(logo).toBeVisible();
   await launcher.click();
   await page.getByRole('button', { name: 'Study timer' }).click();
   await page.getByRole('spinbutton', { name: 'Target (minutes)' }).fill('1');
@@ -52,12 +56,19 @@ test('the countdown stays visible on the O after closing the panel', async ({ pa
   await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Close toolbelt' }).click();
   await expect(badge).toBeVisible();
+  await expect(clock).toBeVisible();
+  await expect(logo).toBeHidden();
   await expect(badge).toHaveText(/^(01:00|00:59)$/);
   await page.clock.runFor(13_000);
   await expect(badge).toHaveText(/^00:4\d$/);
   await expect(page.locator('#oge-floating-toolbelt-host')).toHaveCSS('opacity', '1');
   await launcher.click();
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await page.getByRole('button', { name: 'Close toolbelt' }).click();
+  await expect(clock).toBeHidden();
+  await expect(logo).toBeVisible();
+  await expect(badge).toBeVisible();
+  await launcher.click();
   await page.getByRole('button', { name: 'Reset', exact: true }).click();
   await page.getByRole('button', { name: 'Close toolbelt' }).click();
   await expect(badge).toBeHidden();
