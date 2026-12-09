@@ -15,8 +15,8 @@ const guides = [
     description: 'Keep one subject per course so you can find what you learned later.',
     steps: [
       <>For GitHub-backed Notes, open <Link href="/vault" prefetch={false}>GitHub Vault</Link> and connect your GitHub account. Oge creates a private repository for your notes.</>,
-      <>Open <strong>Notes</strong>, select <strong>Add subject</strong>, and give it a name such as Compiler Design.</>,
-      <>Choose the subject and select <strong>Add a note</strong>. Give it a title you can revise from later, such as “How do I identify a basic block?” Add the explanation and save.</>,
+      <>Open <strong>Notes</strong>, select <strong>Add subject</strong>, and give it a name such as Geography.</>,
+      <>Choose the subject and select <strong>Add a note</strong>. Give it a title you can revise from later, such as “Why do we have seasons?” Add the explanation and save.</>,
     ],
     href: '/notes',
     action: 'Open Notes',
