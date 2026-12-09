@@ -63,7 +63,7 @@ Session-scoped navigation caching reduces repeated data requests; explicit saves
 
 ## Local development
 
-Prerequisites: Node.js 20.9+, npm, MongoDB and configured OAuth credentials.
+Prerequisites: Node.js 20.19+, npm, MongoDB and configured OAuth credentials.
 
 ```bash
 git clone https://github.com/nikhil-dex/ogev2.git
