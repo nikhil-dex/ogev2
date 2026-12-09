@@ -28,6 +28,30 @@ test('retro sign-in preserves accessible providers and password form on desktop 
   expect(sizes.document).toBeLessThanOrEqual(sizes.viewport + 1);
 });
 
+test('the public tutorial is discoverable and its extension download works without signing in', async ({ page, request }) => {
+  await page.goto('/register');
+  const footer = page.getByRole('navigation', { name: 'Legal and support' });
+  await footer.getByRole('link', { name: 'Tutorial' }).click();
+  await expect(page).toHaveURL(/\/tutorial$/);
+  await expect(page.getByRole('heading', { name: 'Oge tutorial' })).toBeVisible();
+  const topics = page.getByRole('navigation', { name: 'On this page' });
+  await expect(topics.getByRole('link')).toHaveText(['Notes', 'OgeFloat', 'Learning Tracks', 'Revision & Study']);
+  await topics.getByRole('link', { name: 'OgeFloat' }).click();
+  await expect(page).toHaveURL(/\/tutorial#ogefloat$/);
+  await expect(page.getByRole('heading', { name: 'OgeFloat' })).toBeInViewport();
+  const download = page.getByRole('link', { name: 'Download OgeFloat' });
+  const path = await download.getAttribute('href');
+  expect(path).toBe('/downloads/ogefloat.zip');
+  const archive = await request.get(path, { maxRedirects: 0 });
+  expect(archive.status()).toBe(200);
+  expect((await archive.body()).subarray(0, 4)).toEqual(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
+  const viewport = await page.evaluate(() => ({
+    width: document.documentElement.clientWidth,
+    contents: document.documentElement.scrollWidth,
+  }));
+  expect(viewport.contents).toBeLessThanOrEqual(viewport.width + 1);
+});
+
 test('private pages redirect anonymous browsers back to registration', async ({ page }) => {
   for (const path of ['/', '/notes', '/settings', '/profile', '/saved-links', '/airnotes', '/chatgpt']) {
     await page.goto(path);

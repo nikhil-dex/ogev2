@@ -8,6 +8,7 @@ export default function SiteFooter({ compact = false, children = null }) {
         <span className="oge-site-footer-copyright">© 2026 Oge</span>
       </div>
       <nav className="oge-site-footer-links" aria-label="Legal and support">
+        <Link href="/tutorial">Tutorial</Link>
         <Link href="/privacy">Privacy Policy</Link>
         <Link href="/terms">Terms of Use</Link>
         <Link href="/support">Support</Link>

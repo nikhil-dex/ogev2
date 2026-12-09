@@ -10,6 +10,7 @@ import PixelStrip from './pixel-strip';
 const links = [
   { href: '/notes', label: 'Notes' },
   { href: '/news', label: 'News' },
+  { href: '/tutorial', label: 'Tutorial' },
   { href: '/profile', label: 'Profile' },
 ];
 

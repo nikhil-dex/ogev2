@@ -1,0 +1,155 @@
+.page {
+  max-width: 1080px;
+}
+
+.hero {
+  margin-block: clamp(42px, 7vw, 84px) clamp(28px, 5vw, 52px);
+}
+
+.hero h1 {
+  margin: 0;
+  font-size: clamp(2.8rem, 8vw, 5.4rem);
+  line-height: 1;
+  letter-spacing: -.065em;
+}
+
+.hero p {
+  max-width: 44ch;
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: clamp(1rem, 2vw, 1.125rem);
+  line-height: 1.6;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(150px, .29fr) minmax(0, 1fr);
+  gap: clamp(22px, 5vw, 54px);
+  align-items: start;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+
+.contents {
+  position: sticky;
+  top: 18px;
+  display: grid;
+  gap: 5px;
+  padding-right: 12px;
+}
+
+.contents p {
+  margin: 0 0 5px;
+  color: var(--muted);
+  font-size: .83rem;
+  font-weight: 650;
+}
+
+.contents a {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 4px 10px;
+  border-left: 2px solid var(--line);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: .91rem;
+}
+
+.contents a:hover,
+.contents a:focus-visible {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.guides {
+  display: grid;
+  gap: 16px;
+}
+
+.guide {
+  min-width: 0;
+  padding: clamp(20px, 4vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  scroll-margin-top: 20px;
+}
+
+.guide:target {
+  border-color: var(--green);
+}
+
+.guide h2 {
+  margin: 0;
+  font-size: clamp(1.45rem, 3vw, 2rem);
+  line-height: 1.2;
+  letter-spacing: -.04em;
+}
+
+.description,
+.note {
+  color: var(--muted);
+  font-size: .94rem;
+  line-height: 1.65;
+}
+
+.description {
+  margin: 8px 0 0;
+}
+
+.steps {
+  display: grid;
+  gap: 9px;
+  margin-block: 18px;
+  padding-inline-start: 1.45em;
+  font-size: .94rem;
+  line-height: 1.65;
+}
+
+.steps li {
+  padding-inline-start: .3em;
+}
+
+.steps li::marker {
+  color: var(--green);
+  font-weight: 700;
+}
+
+.steps a {
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: .16em;
+}
+
+.steps code {
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin: 0 0 18px;
+  padding: 11px 13px;
+  border-inline-start: 2px solid var(--line);
+  background: var(--wash);
+}
+
+.guide > a {
+  min-height: 42px;
+}
+
+@media (max-width: 680px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .contents {
+    position: static;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0;
+  }
+
+  .contents p {
+    grid-column: 1 / -1;
+  }
+}
