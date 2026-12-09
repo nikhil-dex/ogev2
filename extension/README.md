@@ -73,7 +73,8 @@ The floating panel header has a **⌖ Position** control. Each click moves the *
 
 - When Learning Tracks is available on your connected site, select **Tracks** in the floating widget. Open a YouTube playlist or a lesson in that playlist, enter a track name, choose a daily target and optionally select a Notes subject. The extension discovers the playlist count automatically (up to 500 videos).
 - Use **Complete & Next** to save progress and advance, **Watch next** to navigate without marking completion, or **Lesson Note** to capture notes with video references and optional timestamps. Notes follow your configured storage.
-- Use the clock button in the header for a stopwatch or countdown. Pause, resume, reset or reuse a countdown. Completion produces an in-page notification or a desktop notification when Chrome is in the background, if allowed by your system. The timer is local to your Chrome profile.
+- Use the clock button in the header for a stopwatch or countdown. Pause, resume, reset or reuse a countdown. Completion produces an in-page notification or a desktop notification when Chrome is in the background, if allowed by your system. The timer is local to your Chrome profile. Close the panel to keep the remaining or elapsed time visible on the launcher. The launcher shows a clock icon while the timer runs.
+- Select **＋** beside the timer to add to your note. **Add image** leaves a spot for a photo you can capture from the saved Vault note on mobile. **Add link** inserts a direct HTTPS image URL. Both insert at your note cursor.
 - While typing or editing, the inactivity countdown is refreshed. Fading resumes after 12 seconds of inactivity.
 
 Learning Tracks requires the server's existing feature flag and configured YouTube Data API key. Live connected-account and cross-application notification acceptance is still required before release. Developers can explicitly connect to a local loopback address; public connections use HTTPS.

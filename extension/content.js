@@ -18,7 +18,9 @@
   style.textContent = [
     '*{box-sizing:border-box}button,textarea,select,input{font:inherit}',
     'button,textarea,select,input{outline-offset:2px}@media(prefers-reduced-motion:reduce){:host{transition:none!important}}',
-    '.launcher{width:44px;height:44px;border:1px solid #ffffff55;border-radius:14px;background:#316b50;color:#fff;box-shadow:0 8px 26px #10251b40;font:800 19px system-ui;cursor:grab;touch-action:none;user-select:none;letter-spacing:-.05em;transition:box-shadow .18s,background .18s}.launcher:hover{background:#23563d;box-shadow:0 9px 28px #10251b55}.launcher:active{cursor:grabbing}.launcher.is-panel-open{visibility:hidden;pointer-events:none}',
+    '.launcher{position:relative;width:44px;height:44px;border:1px solid #ffffff55;border-radius:14px;background:#316b50;color:#fff;box-shadow:0 8px 26px #10251b40;font:800 19px system-ui;cursor:grab;touch-action:none;user-select:none;letter-spacing:-.05em;transition:box-shadow .18s,background .18s}.launcher:hover{background:#23563d;box-shadow:0 9px 28px #10251b55}.launcher:active{cursor:grabbing}.launcher.is-panel-open{visibility:hidden;pointer-events:none}',
+    '.launcher-timer{position:absolute;inset:auto 0 0;height:15px;display:grid;place-items:center;background:#23563d;color:white;font:700 9px/1 system-ui;font-variant-numeric:tabular-nums;letter-spacing:normal;pointer-events:none}.launcher-timer[hidden]{display:none}.launcher.has-timer img{transform:translateY(-5px) scale(.76)}',
+    '.launcher-clock{display:none;position:absolute;top:6px;left:50%;width:19px;height:19px;transform:translateX(-50%);color:#23563d;pointer-events:none}.launcher.is-timer-running .launcher-clock{display:block}.launcher.is-timer-running img{visibility:hidden}',
     '.panel{position:fixed;left:16px;top:16px;right:auto;bottom:auto;width:330px;min-width:265px;max-width:calc(100vw - 24px);height:360px;min-height:235px;max-height:calc(100vh - 75px);resize:both;overflow:auto;border:1px solid #dbe5de;border-radius:14px;background:#fff;color:#1d2d22;box-shadow:0 18px 48px #10251b35;font:12px/1.4 system-ui,-apple-system,sans-serif}',
     '.hidden{display:none}.resize-corner{position:sticky;bottom:0;float:right;width:24px;height:24px;margin-top:-24px;display:grid;place-items:center;border:0;border-top-left-radius:8px;color:#657a6d;background:#f1f6f2;cursor:nwse-resize;touch-action:none;user-select:none;font-size:15px}.resize-corner-left{float:left;border-radius:0 8px 0 0;cursor:nesw-resize}.top{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid #e8eee9;cursor:grab;touch-action:none;user-select:none;background:#fbfcfb}.top:active{cursor:grabbing}',
     '.mark{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#316b50;color:white;font-size:12px;font-weight:800}.heading{flex:1;font-size:12px;font-weight:750;letter-spacing:.01em}',
@@ -81,6 +83,8 @@
     '[data-panel="tracks"] button:focus-visible,[data-panel="tracks"] input:focus-visible,[data-panel="tracks"] select:focus-visible{outline:2px solid var(--track-accent);outline-offset:2px}',
     '.timer-toggle{display:flex;align-items:center;gap:4px;min-width:27px;height:27px;padding:0 6px;border:1px solid #dbe5de;border-radius:7px;background:transparent;color:#316b50;font:650 10px system-ui;cursor:pointer;font-variant-numeric:tabular-nums}',
     '.timer-toggle[aria-expanded="true"],.timer-toggle.is-running{background:#e5f3e9;border-color:#b6d8bf}.timer-toggle svg{width:13px;height:13px;flex:none}.timer-toggle span:empty{display:none}',
+    '.attachment-toggle{font-size:16px;flex:none;justify-content:center}.attachment-tools{margin:9px 12px 0;padding:8px;border:1px solid #dbe5de;border-radius:8px;background:#f7faf7;display:grid;gap:7px}.attachment-tools[hidden],.attachment-tools [hidden]{display:none}.attachment-actions{display:flex;gap:6px;flex-wrap:wrap}.attachment-tools button{padding:5px 9px;border:1px solid #b6d8bf;border-radius:6px;background:#fff;color:#316b50;cursor:pointer}.attachment-tools button:hover{background:#e5f3e9}.attachment-tools label{display:grid;gap:4px}.attachment-tools input{width:100%;padding:6px;border:1px solid #dbe5de;border-radius:6px;color:inherit}.attachment-tools form{display:grid;gap:6px}.attachment-tools .hint{margin:0}.attachment-tools .error{margin:0;color:#b42318}',
+    ':host([data-oge-theme="dark"]) .attachment-tools{background:#202b24;border-color:#3b4d40}:host([data-oge-theme="dark"]) .attachment-tools button{background:#293c30;border-color:#44654d;color:#a9d3b8}:host([data-oge-theme="dark"]) .attachment-tools .error{color:#ffc2b8}',
     '.study-timer{margin:9px 12px 0;padding:10px;border:1px solid #dbe5de;border-radius:10px;background:#f7faf7;display:grid;gap:7px}.study-timer[hidden]{display:none}',
     '.timer-head{display:flex;align-items:center;justify-content:space-between;gap:6px}.timer-head strong{font-size:11px}.timer-readout{font:750 26px/1.2 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.035em;color:#316b50;text-align:center}',
     '.timer-detail{margin:0;text-align:center;font-size:10px;color:#637568}.timer-goal{display:flex;align-items:center;gap:7px;font-size:10px}.timer-goal input{width:64px;min-width:0;padding:5px;border:1px solid #d5e0d8;border-radius:6px;background:#fff;color:inherit}',
@@ -93,9 +97,10 @@
   panel.setAttribute('aria-label', 'OgeNotes floating toolbelt');
   // HTML is static extension-owned markup; user content uses textContent.
   panel.innerHTML = [
-    '<header class="top"><span class="mark" data-oge-logo aria-hidden="true"></span><strong class="heading">OgeNotes</strong><button class="timer-toggle" type="button" data-timer-toggle aria-label="Study timer" aria-expanded="false" title="Study timer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/></svg><span data-timer-mini></span></button><button class="corner-button" type="button" aria-label="Move widget to top-right corner" title="Move to top-right corner">⌖</button><button class="close" type="button" aria-label="Close toolbelt">×</button></header>',
+    '<header class="top"><span class="mark" data-oge-logo aria-hidden="true"></span><strong class="heading">OgeNotes</strong><button class="timer-toggle" type="button" data-timer-toggle aria-label="Study timer" aria-expanded="false" title="Study timer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/></svg><span data-timer-mini></span></button><button class="timer-toggle attachment-toggle" type="button" data-attachment-toggle aria-label="Add to note" aria-expanded="false" aria-controls="oge-attachment-tools" title="Add to note">＋</button><button class="corner-button" type="button" aria-label="Move widget to top-right corner" title="Move to top-right corner">⌖</button><button class="close" type="button" aria-label="Close toolbelt">×</button></header>',
     '<section class="study-timer" data-study-timer hidden aria-label="Study timer"><div class="timer-head"><strong>Study timer</strong><span data-timer-state>Ready</span></div><div class="timer-readout" data-timer-readout role="timer">00:00:00</div><p class="timer-detail" data-timer-detail>Time studied</p><label class="timer-goal">Target (minutes)<input data-timer-goal type="number" min="0" max="1440" value="0" step="1"><span>0 = stopwatch</span></label><div class="timer-actions"><button type="button" data-timer-start>Start</button><button type="button" data-timer-reset>Reset</button></div><p class="timer-detail" data-timer-error role="status"></p></section>',
-    '<div class="body" data-panel="note"><p class="hint">Write a quick thought, or a title followed by details. For a linked image, put &lt;image src=&quot;https://example.com/photo.jpg&quot;/&gt; on its own line.</p><textarea maxlength="20000" aria-label="Quick note" placeholder="Write a thought, or a title&#10;&#10;Your note…"></textarea><p class="hint" data-camera-hint hidden></p><p class="hint" data-lesson-context hidden></p><label class="subject-label" data-lesson-timestamp hidden><input type="checkbox" data-attach-timestamp> Attach current video timestamp</label><button type="button" class="note-more" data-manual-destination hidden>Choose destination manually</button><button type="button" class="note-more" data-auto-destination hidden>Use current lesson Note</button><label class="subject-label" for="oge-note-subject">Save to</label><select class="subject-select" id="oge-note-subject" aria-label="Choose note destination"><option value="">Quick Notes (default)</option></select><div data-existing-note-picker hidden><label class="subject-label" for="oge-target-note">Note</label><select class="subject-select" id="oge-target-note" aria-label="Choose existing note" aria-describedby="oge-note-picker-status"><option value="">Default (new Note)</option></select><p class="hint" id="oge-note-picker-status" role="status"></p><button type="button" class="note-more" data-show-more-notes hidden>Show more</button></div><button class="primary" type="button" data-save-note>Save to Quick Notes</button><div data-save-recovery hidden><p class="hint">A previous save needs confirmation.</p><button type="button" data-retry-save>Check previous save</button><button type="button" data-review-save>Review text separately</button></div><button type="button" data-new-vault-note hidden>Save this as a separate Note instead</button><button type="button" data-open-saved-vault-note hidden>View last saved note ↗</button></div>',
+    '<section class="attachment-tools" id="oge-attachment-tools" data-attachment-tools hidden aria-label="Add to note"><div class="attachment-actions"><button type="button" data-add-image>Add image</button><button type="button" data-add-link aria-expanded="false" aria-controls="oge-image-link-form">Add link</button></div><form id="oge-image-link-form" data-image-link-form hidden><label>Image link<input type="url" required placeholder="https://…" aria-describedby="oge-image-link-error"></label><p id="oge-image-link-error" class="error" hidden role="alert"></p><div class="attachment-actions"><button type="submit">Insert link</button><button type="button" data-cancel-link>Cancel</button></div></form></section>',
+    '<div class="body" data-panel="note"><p class="hint">Write a quick thought, or a title followed by details.</p><textarea maxlength="20000" aria-label="Quick note" placeholder="Write a thought, or a title&#10;&#10;Your note…"></textarea><p class="hint" data-camera-hint hidden></p><p class="hint" data-lesson-context hidden></p><label class="subject-label" data-lesson-timestamp hidden><input type="checkbox" data-attach-timestamp> Attach current video timestamp</label><button type="button" class="note-more" data-manual-destination hidden>Choose destination manually</button><button type="button" class="note-more" data-auto-destination hidden>Use current lesson Note</button><label class="subject-label" for="oge-note-subject">Save to</label><select class="subject-select" id="oge-note-subject" aria-label="Choose note destination"><option value="">Quick Notes (default)</option></select><div data-existing-note-picker hidden><label class="subject-label" for="oge-target-note">Note</label><select class="subject-select" id="oge-target-note" aria-label="Choose existing note" aria-describedby="oge-note-picker-status"><option value="">Default (new Note)</option></select><p class="hint" id="oge-note-picker-status" role="status"></p><button type="button" class="note-more" data-show-more-notes hidden>Show more</button></div><button class="primary" type="button" data-save-note>Save to Quick Notes</button><div data-save-recovery hidden><p class="hint">A previous save needs confirmation.</p><button type="button" data-retry-save>Check previous save</button><button type="button" data-review-save>Review text separately</button></div><button type="button" data-new-vault-note hidden>Save this as a separate Note instead</button><button type="button" data-open-saved-vault-note hidden>View last saved note ↗</button></div>',
     '<div class="body" data-panel="links" hidden><p class="hint">Your GitHub, LinkedIn and portfolio links.</p><div data-links><p class="empty">Open My Links to load URLs.</p></div><button class="primary" type="button" data-save-url>＋ Save current page to Saved Links</button></div>',
     ...(LEARNING_TRACKS_EXTENSION_PREVIEW ? [
     '<div class="body" data-panel="tracks" hidden><div class="track-section-head"><div><span class="track-kicker">Learning</span><h2>Your tracks</h2></div><button type="button" class="note-more" data-refresh-tracks>Refresh tracks</button></div><div data-track-list aria-live="polite"></div><section class="track-create"><span class="track-kicker">New playlist</span><h3>Create a track</h3><p class="hint">Open a YouTube playlist or a video inside one.</p><label class="subject-label">Track name<input class="track-input" data-track-title maxlength="120" placeholder="Enter a course or playlist name"></label><div class="track-fields"><label class="subject-label">Videos per day<input class="track-input" data-track-daily type="number" min="1" max="20" value="2"></label><label class="subject-label">Notes subject<select data-track-subject><option value="">Unassigned</option></select></label></div><p class="hint">Total videos are detected automatically from YouTube when you create the track.</p><button class="primary" type="button" data-save-track>Create learning track</button></section><button type="button" data-open-learning-tracks>Open Learning Tracks in Oge ↗</button></div>',
@@ -121,9 +126,18 @@
     target.style.background = '#faf3e7';
   }
   addBrandImage(launcher);
+  const launcherClock = panel.querySelector('[data-timer-toggle] svg').cloneNode(true);
+  launcherClock.classList.add('launcher-clock');
+  launcher.append(launcherClock);
+  const launcherTimer = document.createElement('span');
+  launcherTimer.className = 'launcher-timer';
+  launcherTimer.hidden = true;
+  launcherTimer.setAttribute('aria-hidden', 'true');
+  launcher.append(launcherTimer);
   addBrandImage(panel.querySelector('[data-oge-logo]'));
-  launcher.title = 'Open OgeNotes floating toolbelt';
-  launcher.setAttribute('aria-label', 'Open OgeNotes floating toolbelt');
+  const launcherLabel = 'Open OgeNotes floating toolbelt';
+  launcher.title = launcherLabel;
+  launcher.setAttribute('aria-label', launcherLabel);
   launcher.setAttribute('aria-expanded', 'false');
   shadow.append(style, panel, launcher);
   // Oge stores its theme on <html data-theme="...">. Only the connected
@@ -152,6 +166,81 @@
   void initOgeTheme();
 
   const note = panel.querySelector('textarea');
+  const attachmentToggle = panel.querySelector('[data-attachment-toggle]');
+  const attachmentTools = panel.querySelector('[data-attachment-tools]');
+  const addImage = attachmentTools.querySelector('[data-add-image]');
+  const addLink = attachmentTools.querySelector('[data-add-link]');
+  const imageLinkForm = attachmentTools.querySelector('[data-image-link-form]');
+  const imageLinkInput = imageLinkForm.querySelector('input');
+  const imageLinkError = imageLinkForm.querySelector('[role="alert"]');
+  let attachmentCaret = 0;
+
+  function setLinkFormOpen(open) {
+    imageLinkForm.hidden = !open;
+    addLink.setAttribute('aria-expanded', String(open));
+    imageLinkError.hidden = true;
+    if (open) imageLinkInput.focus();
+    else imageLinkForm.reset();
+  }
+
+  function closeAttachmentTools() {
+    attachmentTools.hidden = true;
+    attachmentToggle.setAttribute('aria-expanded', 'false');
+    setLinkFormOpen(false);
+  }
+
+  function insertNoteAttachment(tag) {
+    const position = Math.min(attachmentCaret, note.value.length);
+    const before = position > 0 && note.value[position - 1] !== '\n' ? '\n' : '';
+    const after = note.value[position] === '\n' ? '' : '\n';
+    const insertion = before + tag + after;
+    if (note.value.length + insertion.length > note.maxLength) {
+      setStatus('The note is too long to add this image.', true);
+      return;
+    }
+    closeAttachmentTools();
+    setStatus('');
+    note.focus();
+    note.setRangeText(insertion, position, position, 'end');
+    if (!after) note.setSelectionRange(note.selectionEnd + 1, note.selectionEnd + 1);
+    note.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  attachmentToggle.addEventListener('click', () => {
+    if (!attachmentTools.hidden) {
+      closeAttachmentTools();
+      return;
+    }
+    if (active !== 'note') setPanel('note');
+    attachmentCaret = note.selectionStart;
+    attachmentTools.hidden = false;
+    attachmentToggle.setAttribute('aria-expanded', 'true');
+    addImage.focus();
+  });
+  addImage.addEventListener('click', () => insertNoteAttachment('<camera/>'));
+  addLink.addEventListener('click', () => setLinkFormOpen(true));
+  imageLinkForm.querySelector('[data-cancel-link]').addEventListener('click', () => {
+    setLinkFormOpen(false);
+    addLink.focus();
+  });
+  imageLinkForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const value = imageLinkInput.value.trim();
+    let url;
+    try { url = new URL(value); } catch { /* Show the input help below. */ }
+    if (!url || !/^https:\/\//i.test(value) || !url.hostname || url.username || url.password ||
+        /["<>\\\s]/.test(url.href)) {
+      imageLinkError.textContent = 'Enter a valid HTTPS image link.';
+      imageLinkError.hidden = false;
+      imageLinkInput.focus();
+      return;
+    }
+    insertNoteAttachment('<image src="' + url.href + '"/>');
+  });
+  note.addEventListener('focus', () => {
+    if (!attachmentTools.hidden) closeAttachmentTools();
+  });
+
   const subjectSelect = panel.querySelector('#oge-note-subject');
   const notePicker = panel.querySelector('[data-existing-note-picker]');
   const noteSelect = panel.querySelector('#oge-target-note');
@@ -328,8 +417,24 @@
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void maybeShowStudyToast(); });
   window.addEventListener('focus', () => void maybeShowStudyToast());
+  function renderLauncherTimer(clock, running) {
+    const wasRunning = launcher.classList.contains('is-timer-running');
+    launcher.classList.toggle('is-timer-running', running);
+    launcher.classList.toggle('has-timer', Boolean(clock));
+    launcherTimer.hidden = !clock;
+    launcherTimer.textContent = clock.startsWith('00:') ? clock.slice(3) : clock;
+    const label = clock ? launcherLabel + '. Study timer ' + clock : launcherLabel;
+    if (launcher.getAttribute('aria-label') !== label) launcher.setAttribute('aria-label', label);
+    if (wasRunning !== running) wake();
+  }
+
   function renderStudyTimer() {
-    if (!timerState) { timerStart.disabled = timerReset.disabled = timerGoal.disabled = true; return; }
+    if (!timerState) {
+      timerStart.disabled = timerReset.disabled = timerGoal.disabled = true;
+      renderLauncherTimer('', false);
+      if (timerInterval !== null) { clearInterval(timerInterval); timerInterval = null; }
+      return;
+    }
     const goal = timerState.goalMinutes * 60000;
     const raw = timerState.elapsedMs + (timerState.startedAt === null ? 0 : Math.max(0, Date.now() - timerState.startedAt));
     const elapsed = goal ? Math.min(raw, goal) : raw;
@@ -341,6 +446,7 @@
     panel.querySelector('[data-timer-state]').textContent = finished ? 'Finished' : running ? 'Running' : elapsed ? 'Paused' : 'Ready';
     panel.querySelector('[data-timer-detail]').textContent = goal ? 'Studied ' + timerFormat(elapsed) : 'Time studied';
     timerMini.textContent = running || elapsed ? clock : '';
+    renderLauncherTimer(timerMini.textContent, running);
     timerToggle.classList.toggle('is-running', running);
     timerStart.textContent = running ? 'Pause' : finished ? 'Reuse' : elapsed ? 'Resume' : 'Start';
     timerStart.disabled = timerReset.disabled = timerBusy;
@@ -391,6 +497,7 @@
   });
   void timerAction('get');
   function setPanel(tool) {
+    closeAttachmentTools();
     active = tool;
     for (const body of panel.querySelectorAll('[data-panel]')) body.hidden = body.dataset.panel !== tool;
     for (const button of panel.querySelectorAll('[data-tool]')) {
@@ -464,6 +571,7 @@
     idleTimer = setTimeout(() => {
       // A live IME composition is still editing, even between keystrokes.
       if (composingInWidget && !panel.classList.contains('hidden')) { wake(); return; }
+      if (panel.classList.contains('hidden') && launcher.classList.contains('is-timer-running')) return;
       // Stay discoverable while idle; never hide the editing surface entirely.
       host.style.opacity = panel.classList.contains('hidden') ? '.38' : '.78';
     }, IDLE_DELAY_MS);
@@ -486,7 +594,10 @@
   shadow.addEventListener('compositionend', () => { composingInWidget = false; wake(); });
   shadow.addEventListener('focusout', () => { composingInWidget = false; wake(); });
   function openPanel(open) {
-    if (!open) composingInWidget = false;
+    if (!open) {
+      composingInWidget = false;
+      closeAttachmentTools();
+    }
     panel.classList.toggle('hidden', !open);
     // Keep the launcher as a positioning anchor while the open panel hides it.
     // Closing restores the draggable O button.

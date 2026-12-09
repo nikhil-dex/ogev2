@@ -48,6 +48,13 @@ test('linked images keep the original URL and caption across capture, reader, an
   assert.equal(pendingCameraCount(tag), 0);
 });
 
+test('a quick capture starting with an image placeholder keeps it in the body', () => {
+  const capture = vaultCaptureFields('<camera/>\nExplanation', id);
+  assert.equal(capture.heading, 'Photo');
+  assert.equal(capture.answer, '<camera/>\nExplanation');
+  assert.equal(pendingCameraCount(capture.answer), 1);
+});
+
 test('invalid image tags and Markdown code examples remain text', () => {
   const tag = '<image src="https://example.com/image"/>';
   for (const literal of ['    ' + tag, '`' + tag + '`', '~~~\n' + tag + '\n~~~',
