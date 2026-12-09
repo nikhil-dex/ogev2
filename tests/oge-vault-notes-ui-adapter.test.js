@@ -51,7 +51,7 @@ test('familiar vault Notes paginates without changing the legacy production endp
   assert.match(page, /Load more notes/);
   assert.match(page, /notes loaded/);
   assert.match(adapter, /params\.get\('paged'\) === 'true'/);
-  assert.match(adapter, /listVaultNotePage\(ctx\.client, \{ limit, cursor: params\.get\('cursor'\) \}\)/);
+  assert.match(adapter, /listVaultNotePage\(ctx\.client, \{ limit, cursor \}\)/);
   assert.match(adapter, /note\.subjectId === subject/);
   assert.doesNotMatch(adapter, /collection\(['"]notes['"]\)/);
 });

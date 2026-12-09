@@ -16,7 +16,7 @@ import { pendingCameraCount, cameraBlocks, attachmentImageUrl } from '../../lib/
 import NoteAttachments from '../components/note-attachments.js';
 import { relatedNoteLinks } from '../../lib/oge-note-links.js';
 import { scanAllVaultNoteLinks } from '../../lib/oge-vault-all-note-links.js';
-import { readerSequenceForNote } from '../../lib/oge-note-reader-sequence.js';
+import { compareNoteCreationDescending, compareNotes, readerSequenceForNote } from '../../lib/oge-note-reader-sequence.js';
 import { notePdfFile, saveNotePdfToVault } from '../../lib/oge-note-pdf.js';
 import GeminiNoteReview from '../components/gemini-note-review.js';
 import { geminiDraftSnapshot, isGeminiSuggestionCurrent } from '../../lib/oge-gemini-review.js';
@@ -66,7 +66,12 @@ export default function NotesPage({
   const [favoritesOnly, setFavoritesOnly] = useSessionViewState(notesApi + ':favoritesOnly', false);
   const [pinnedOnly, setPinnedOnly] = useSessionViewState(notesApi + ':pinnedOnly', false);
   const [selectedTag, setSelectedTag] = useSessionViewState(notesApi + ':selectedTag', '');
-  const [sortOrder, setSortOrder] = useSessionViewState(notesApi + ':sortOrder', 'latest');
+  const [sortOrder, setSortOrder] = useSessionViewState(
+    notesApi + (vaultMode ? ':librarySortOrder' : ':sortOrder'),
+    vaultMode ? 'created-desc' : 'latest',
+  );
+  const creationOrder = vaultMode && sortOrder === 'created-desc';
+  const pageOrderQuery = creationOrder ? '&order=created-desc' : '';
   const [loading, setLoading] = useState(true);
   const [hydratingRecent, setHydratingRecent] = useState(false);
   useSessionScroll(notesApi, !loading, 'note');
@@ -76,6 +81,7 @@ export default function NotesPage({
   const [message, setMessage] = useState('');
   const [noteDialog, setNoteDialog] = useState(false);
   const [editingId, setEditingId] = useState('');
+  const editingNoteRef = useRef(null);
   const [readerNote, setReaderNote] = useState(null);
   // An extension link opens the reader once per page visit. Re-loading the
   // Note list after editing must not reopen it unexpectedly.
@@ -271,7 +277,8 @@ export default function NotesPage({
   const listReadEpoch = useRef(0);
   const expandedLibrary = useRef(false);
   const listWrites = useRef(0);
-  const notesListPath = vaultMode ? notesApi + '?paged=true&limit=20' : notesApi;
+  const baseNotesListPath = vaultMode ? notesApi + '?paged=true&limit=20' : notesApi;
+  const notesListPath = baseNotesListPath + pageOrderQuery;
   const load = useCallback(async (preferredSubject = '', initialVisit = false) => {
     const epoch = ++listReadEpoch.current;
     const selectSubject = (available, current, linkedSubject) => {
@@ -291,23 +298,18 @@ export default function NotesPage({
     setError('');
     try {
       let recentIds = [];
-      if (vaultMode) {
-        // GitHub's file tree is UUID-sorted, not chronological. A newly
-        // saved Note might not be within the first 20 on the next reload.
-        // Fetch a tiny list of UUIDs from THIS owner's browser, never
-        // cached bodies, and always re-read the Notes from GitHub.
+      if (vaultMode && !creationOrder) {
+        // The other sort modes still read GitHub's UUID-ordered pages.
         try {
           const key = recentVaultNotesKey(vaultOwnerId, vaultRepoId);
           recentIds = readRecentVaultNoteIds(window.localStorage, key);
         } catch { /* private storage disabled: normal pagination still works */ }
-        // Extension Save opens /vault/notes?note=<UUID> on demand.
-        const directId = new URLSearchParams(window.location.search).get('note');
-        if (isVaultNoteId(directId)) {
-          recentIds = [directId.toLowerCase(), ...recentIds.filter((id) => id !== directId.toLowerCase())]
-            .slice(0, 5);
-        }
       }
       const linkId = vaultMode ? new URLSearchParams(window.location.search).get('note') : null;
+      if (isVaultNoteId(linkId)) {
+        recentIds = [linkId.toLowerCase(), ...recentIds.filter(id => id !== linkId.toLowerCase())]
+          .slice(0, 5);
+      }
       const useStale = initialVisit && !isVaultNoteId(linkId);
       const [subjectList, response] = await Promise.all([
         sessionFetch('/api/subjects', { cache: 'no-store' }, { stale: useStale }).then(responseJson),
@@ -336,7 +338,7 @@ export default function NotesPage({
       if (epoch !== listReadEpoch.current) return;
       const recentNotes = recentResults.filter((result) => result.status === 'fulfilled')
         .map((result) => result.value);
-      const loadedNotes = vaultMode
+      const loadedNotes = vaultMode && !creationOrder
         ? mergeRecentVaultNotes(noteList, recentNotes) : noteList;
       setSubjects(subjectList);
       setNotes(loadedNotes);
@@ -350,7 +352,7 @@ export default function NotesPage({
       }
       setNextNotesCursor(vaultMode ? response.nextCursor || null : null);
       setTotalVaultNotes(vaultMode ? response.total : null);
-      const direct = findLinkedVaultNote(linkId, loadedNotes);
+      const direct = findLinkedVaultNote(linkId, recentNotes) || findLinkedVaultNote(linkId, loadedNotes);
       setActiveSubject(current => selectSubject(subjectList, current, direct?.subjectSlug));
       if (direct && openedDeepLinkRef.current !== direct.id) {
         // The link must open the Note itself, not just switch to its
@@ -388,7 +390,7 @@ export default function NotesPage({
     } finally {
       if (epoch === listReadEpoch.current) { setLoading(false); setHydratingRecent(false); }
     }
-  }, [notesApi, notesListPath, vaultMode, vaultOwnerId, vaultRepoId, setActiveSubject]);
+  }, [notesApi, notesListPath, creationOrder, vaultMode, vaultOwnerId, vaultRepoId, setActiveSubject]);
 
   // Only refresh the initial list window. Do not replace a reader, editor,
   // or a larger paginated/search result while the user is working.
@@ -403,7 +405,7 @@ export default function NotesPage({
     const list = vaultMode ? result.notes : result;
     if (!Array.isArray(list) || !Array.isArray(subjectList)) return;
     let refreshedNotes = list;
-    if (vaultMode) {
+    if (vaultMode && !creationOrder) {
       let recentIds = [];
       try {
         const key = recentVaultNotesKey(vaultOwnerId, vaultRepoId);
@@ -423,7 +425,7 @@ export default function NotesPage({
     setTotalVaultNotes(vaultMode ? result.total : null);
     setActiveSubject(current => subjectList.some(subject => subject.slug === current) ? current : subjectList[0]?.slug || '');
     setOfflineReadOnly(false);
-  }, [notesApi, notesListPath, vaultMode, vaultOwnerId, vaultRepoId, setActiveSubject]);
+  }, [notesApi, notesListPath, creationOrder, vaultMode, vaultOwnerId, vaultRepoId, setActiveSubject]);
   useSessionReadRefresh(refreshLibrary, notesListPath,
     !loading && !saving && !noteDialog && !readerNote && !subjectSaving &&
     !showSubjectForm && !loadingMoreNotes && !searchScanBusy && !linkScanBusy && !hydratingRecent);
@@ -436,7 +438,7 @@ export default function NotesPage({
     setError('');
     try {
       const page = await responseJson(await fetch(
-        notesApi + '?paged=true&limit=20&cursor=' + encodeURIComponent(nextNotesCursor),
+        notesListPath + '&cursor=' + encodeURIComponent(nextNotesCursor),
         { cache: 'no-store' },
       ));
       if (!Array.isArray(page.notes)) throw new Error('Invalid notes page.');
@@ -456,9 +458,8 @@ export default function NotesPage({
   }
 
   async function scanRemainingVaultNotes({ subjectOnly = false, pageTarget } = {}) {
-    // On a UUID-sorted first page, a subject may look empty even though
-    // its Notes exist on later GitHub pages. Let users discover them
-    // without having to guess a heading to search for.
+    // The first Vault page may omit this subject. Search later pages
+    // without requiring the user to know a heading.
     if (!vaultMode || (pageTarget === undefined && !subjectOnly && !query.trim()) ||
         (subjectOnly && !activeSubject) || !nextNotesCursor || loading ||
         loadingMoreNotes || searchScanBusy || saving || noteDialog) return;
@@ -480,7 +481,7 @@ export default function NotesPage({
         cursor: nextNotesCursor,
         shouldStop: () => controller.signal.aborted || foundSubjectNote || enoughForPage(),
         fetchPage: async (cursor) => responseJson(await sessionFetch(
-          notesApi + '?paged=true&limit=25&cursor=' + encodeURIComponent(cursor),
+          notesApi + '?paged=true&limit=25' + pageOrderQuery + '&cursor=' + encodeURIComponent(cursor),
           { cache: 'no-store', signal: controller.signal },
         )),
         onPage: (incoming, page) => {
@@ -571,13 +572,7 @@ export default function NotesPage({
       (!selectedTag || (note.tags || []).includes(selectedTag));
   }
   const visibleNotes = notes.filter(matchesLibraryFilters)
-      .sort((a, b) => {
-        if (Boolean(a.pinned) !== Boolean(b.pinned)) return Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
-        if (sortOrder === 'oldest') return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
-        if (sortOrder === 'title-asc') return a.heading.localeCompare(b.heading);
-        if (sortOrder === 'title-desc') return b.heading.localeCompare(a.heading);
-        return new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0);
-      });
+    .sort((a, b) => compareNotes(a, b, sortOrder));
   const paginationScope = JSON.stringify([activeSubject, query, globalSearch, favoritesOnly,
     pinnedOnly, selectedTag, sortOrder, currentPlaylistFilter?.noteIds]);
   const libraryPage = pagination.scope === paginationScope
@@ -596,7 +591,7 @@ export default function NotesPage({
     if (!canScanNext) return;
     const nextOffset = pageOffset + NOTES_PER_PAGE;
     const previousPage = { ...libraryPage, index: pageIndex,
-      order: orderedNotes.map(note => note.id) };
+      order: creationOrder ? [] : orderedNotes.map(note => note.id) };
     setPagination(previousPage);
     const count = await scanRemainingVaultNotes({ pageTarget: nextOffset + 1 });
     if (pageNotes.length === NOTES_PER_PAGE && count > nextOffset) {
@@ -721,6 +716,7 @@ export default function NotesPage({
     hybridConflictRef.current = false;
     editorInitialRef.current = { heading: '', answer: '', tags: '' };
     setEditorBaseline({ heading: '', answer: '', tags: '' });
+    editingNoteRef.current = null;
     setEditingId('');
     setHeading('');
     setAnswer('');
@@ -759,6 +755,7 @@ export default function NotesPage({
     setEditorBaseline({
       heading: note.heading, answer: note.answer, tags: (note.tags || []).join(', '),
     });
+    editingNoteRef.current = note;
     setEditingId(note.id);
     setHeading(note.heading);
     setAnswer(note.answer);
@@ -822,7 +819,7 @@ export default function NotesPage({
   useEffect(() => {
     if (!vaultMode || !hybridReady || !noteDialog || (!editingId && !newDraftId) ||
         !hasUnsavedEditorChanges()) return undefined;
-    const current = notes.find((note) => note.id === editingId);
+    const current = notes.find((note) => note.id === editingId) ?? editingNoteRef.current;
     if (editingId && !current?.sha) return undefined;
     const noteId = editingId || newDraftId;
     const key = hybridKey(noteId);
@@ -908,7 +905,7 @@ export default function NotesPage({
       setError('Add a title and Note content before saving offline.');
       return false;
     }
-    const current = notes.find((item) => item.id === editingId);
+    const current = notes.find((item) => item.id === editingId) ?? editingNoteRef.current;
     if (editingId && !current?.sha) {
       setError('Cannot queue this Note without its original saved version.');
       return false;
@@ -944,9 +941,19 @@ export default function NotesPage({
     }
   }
 
+  function mergeSavedVaultNote(existing, note) {
+    if (creationOrder && nextNotesCursor && !existing.some(item => item.id === note.id) &&
+        existing.length && existing.every(item => compareNoteCreationDescending(note, item) > 0)) {
+      // An older linked note belongs to a later page.
+      return existing;
+    }
+    return mergeRecentVaultNotes(existing, [note]);
+  }
+
   function showConfirmedNote(note) {
     const epoch = ++listReadEpoch.current;
-    setNotes(current => [note, ...current.filter(item => item.id !== note.id)]);
+    setNotes(current => vaultMode ? mergeSavedVaultNote(current, note) :
+      [note, ...current.filter(item => item.id !== note.id)]);
     if (vaultMode) {
       try {
         const key = vaultReadCacheKey(vaultOwnerId, vaultRepoId);
@@ -977,8 +984,9 @@ export default function NotesPage({
     let attemptedGitHubSave = null;
     try {
       const tags = [...new Set(tagsText.split(',').map((tag) => tag.trim().toLowerCase()).filter(Boolean))].slice(0, 10);
-      const payload = { subjectSlug: activeSubject, heading: heading.trim(), answer: answer.trim(), tags };
-      const current = notes.find((item) => item.id === editingId);
+      const current = notes.find((item) => item.id === editingId) ?? editingNoteRef.current;
+      const payload = { subjectSlug: vaultMode && current ? current.subjectSlug : activeSubject,
+        heading: heading.trim(), answer: answer.trim(), tags };
       const draftNoteId = editingId || newDraftId;
       if (hybridDrafts && draftNoteId && hasUnsavedEditorChanges()) {
         // Flush the exact editor snapshot before final GitHub Save. A 700 ms
@@ -1026,7 +1034,8 @@ export default function NotesPage({
       if (hybridDrafts && vaultMode &&
           JSON.stringify(liveEditorRef.current) !== submittedEditor) {
         const followup = stageVaultFollowupSave(notes, note, liveEditorRef.current);
-        setNotes((existing) => mergeRecentVaultNotes(existing, [note]));
+        editingNoteRef.current = note;
+        setNotes((existing) => mergeSavedVaultNote(existing, note));
         // A fast reload before the next 700 ms autosave still needs the
         // browser-only newer text, now tied to this committed GitHub SHA.
         // Never erase it if sessionStorage is disabled.
@@ -1159,7 +1168,8 @@ export default function NotesPage({
             if (!editingId && window.localStorage.getItem(newDraftPointerKey(activeSubject)) === newDraftId)
               window.localStorage.removeItem(newDraftPointerKey(activeSubject));
           } catch { /* Keep text in the live editor if storage is unavailable. */ }
-          setNotes((existing) => mergeRecentVaultNotes(existing, [note]));
+          editingNoteRef.current = note;
+          setNotes((existing) => mergeSavedVaultNote(existing, note));
           setEditingId(note.id);
           setNewDraftId('');
           const baseline = { heading: note.heading, answer: note.answer,
@@ -1638,7 +1648,7 @@ export default function NotesPage({
         {!globalSearch && currentPlaylistFilter && <p role="status">Showing saved Notes associated with this playlist.{vaultMode && nextNotesCursor ? ' Load more Notes to see older results.' : ''} Older captures may need to be saved again to register their association.</p>}
         <div className="section-heading">
           <div><p className="eyebrow">THE LIBRARY</p><h2>{globalSearch ? 'Search results' : currentPlaylistFilter ? currentPlaylistFilter.title + ' notes' : 'All notes'} <span className="count-pill">{visibleNotes.length}</span></h2></div>
-          <label className="sort-control">Sort <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} aria-label="Sort notes"><option value="latest">Latest updated</option><option value="oldest">Oldest first</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option></select></label>
+          <label className="sort-control">Sort <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} aria-label="Sort notes">{vaultMode && <option value="created-desc">Newest created</option>}<option value="latest">Latest updated</option><option value="oldest">Oldest first</option><option value="title-asc">Title A–Z</option><option value="title-desc">Title Z–A</option></select></label>
         </div>
         <div className="note-filters" aria-label="Note filters">
           <button type="button" className={favoritesOnly ? 'filter-chip active' : 'filter-chip'} aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly((value) => !value)}>★ Favorites</button>
@@ -1668,7 +1678,7 @@ export default function NotesPage({
                 <span className="note-preview">{note.answer}</span>
                 {vaultMode && pendingCameraCount(note.answer) > 0 && <span className="oge-camera-pending">{pendingCameraCount(note.answer)} image(s) pending</span>}
                 <span className="card-tags">{(note.tags || []).map((tag) => <span key={tag} className="tag-chip">{tag}</span>)}</span>
-                <span className="card-bottom">◷ <span>{savedLabel(note.updatedAt || note.createdAt)}</span></span>
+                <span className="card-bottom" title={creationOrder ? 'Created' : 'Last saved'}>◷ <span>{savedLabel(creationOrder ? note.createdAt : note.updatedAt || note.createdAt)}</span></span>
               </button>
               <div className="note-card-actions" aria-label={`Actions for ${note.heading}`}>
                 <button type="button" className={note.favorite ? 'metadata-action selected' : 'metadata-action'} onClick={() => toggleFavorite(note)} aria-pressed={Boolean(note.favorite)} aria-label={note.favorite ? 'Remove favorite' : 'Add favorite'} title={note.favorite ? 'Remove favorite' : 'Add favorite'}>★</button>
@@ -1828,7 +1838,7 @@ export default function NotesPage({
             <h2 id="readerTitle">{readerNote.heading}</h2>
             <div className="reader-meta">Saved {savedLabel(readerNote.updatedAt || readerNote.createdAt)}</div>
             <div className="reader-answer">{vaultMode ? <NoteAttachments key={readerNote.id + ":" + readerNote.sha} note={readerNote} notesApi={notesApi} disabled={offlineReadOnly} onSaved={saved => {
-              setNotes(existing => mergeRecentVaultNotes(existing, [saved]));
+              setNotes(existing => mergeSavedVaultNote(existing, saved));
               setReaderNote(current => current?.id === saved.id ? saved : current);
               rememberSavedNote(saved.id);
             }} /> : <div dangerouslySetInnerHTML={{ __html: markdownHtml(readerNote.answer) }} />}</div>
