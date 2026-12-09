@@ -1,5 +1,5 @@
 'use client';
-import { sessionFetch, invalidateSessionCache, isSessionReadStale } from '../../lib/session-api-cache.js';
+import { sessionFetch, invalidateSessionCache, isSessionReadStale, readSessionViewState } from '../../lib/session-api-cache.js';
 import { useSessionViewState, useSessionScroll } from '../components/use-session-view-state.js';
 import { useSessionReadRefresh } from '../components/use-session-read-refresh.js';
 import { ActionLoading, LoadingScreen } from '../components/loading-feedback.js';
@@ -54,6 +54,8 @@ export default function NotesPage({
   const [nextNotesCursor, setNextNotesCursor] = useState(null);
   const [pagination, setPagination] = useState({ scope: '', index: 0, order: [] });
   const [totalVaultNotes, setTotalVaultNotes] = useState(null);
+  const [vaultLibraryTotal, setVaultLibraryTotal] = useState(null);
+  const [loadedSubject, setLoadedSubject] = useState('');
   const [loadingMoreNotes, setLoadingMoreNotes] = useState(false);
   const [searchScanBusy, setSearchScanBusy] = useState(false);
   const [searchScanStatus, setSearchScanStatus] = useState('');
@@ -71,6 +73,7 @@ export default function NotesPage({
     vaultMode ? 'created-desc' : 'latest',
   );
   const creationOrder = vaultMode && sortOrder === 'created-desc';
+  const scopedCreationOrder = creationOrder && !globalSearch;
   const pageOrderQuery = creationOrder ? '&order=created-desc' : '';
   const [loading, setLoading] = useState(true);
   const [hydratingRecent, setHydratingRecent] = useState(false);
@@ -278,7 +281,10 @@ export default function NotesPage({
   const expandedLibrary = useRef(false);
   const listWrites = useRef(0);
   const baseNotesListPath = vaultMode ? notesApi + '?paged=true&limit=20' : notesApi;
-  const notesListPath = baseNotesListPath + pageOrderQuery;
+  const unscopedNotesPath = baseNotesListPath + pageOrderQuery;
+  const subjectQuery = scopedCreationOrder && loadedSubject
+    ? '&subject=' + encodeURIComponent(loadedSubject) : '';
+  const notesListPath = unscopedNotesPath + subjectQuery;
   const load = useCallback(async (preferredSubject = '', initialVisit = false) => {
     const epoch = ++listReadEpoch.current;
     const selectSubject = (available, current, linkedSubject) => {
@@ -294,6 +300,7 @@ export default function NotesPage({
     searchScanRef.current = null;
     setSearchScanBusy(false);
     setSearchScanStatus('');
+    setLoadingMoreNotes(false);
     setLoading(true);
     setError('');
     try {
@@ -310,11 +317,41 @@ export default function NotesPage({
         recentIds = [linkId.toLowerCase(), ...recentIds.filter(id => id !== linkId.toLowerCase())]
           .slice(0, 5);
       }
-      const useStale = initialVisit && !isVaultNoteId(linkId);
-      const [subjectList, response] = await Promise.all([
-        sessionFetch('/api/subjects', { cache: 'no-store' }, { stale: useStale }).then(responseJson),
-        sessionFetch(notesListPath, { cache: 'no-store' }, { stale: useStale, force: isVaultNoteId(linkId) }).then(responseJson),
-      ]);
+      const hasDirectLink = isVaultNoteId(linkId);
+      const useStale = initialVisit && !hasDirectLink;
+      const readSubjects = sessionFetch('/api/subjects', { cache: 'no-store' }, { stale: useStale }).then(responseJson);
+      const readList = path => sessionFetch(path, { cache: 'no-store' },
+        { stale: useStale, force: hasDirectLink }).then(responseJson);
+      let listPath = unscopedNotesPath;
+      let subjectScope = '';
+      let linked = null;
+      let subjectList;
+      let response;
+      if (scopedCreationOrder) {
+        const remembered = readSessionViewState(notesApi + ':activeSubject');
+        const requested = preferredSubject || new URLSearchParams(window.location.search).get('subject') || remembered;
+        const prefetchedPath = !hasDirectLink && isVaultNoteId(requested)
+          ? unscopedNotesPath + '&subject=' + encodeURIComponent(requested) : '';
+        const prefetchedList = prefetchedPath ? Promise.allSettled([readList(prefetchedPath)]) : null;
+        const readLinked = hasDirectLink
+          ? fetch(notesApi + '?id=' + encodeURIComponent(linkId.toLowerCase()), { cache: 'no-store' })
+            .then(responseJson).catch(() => null)
+          : null;
+        [subjectList, linked] = await Promise.all([readSubjects, readLinked]);
+        if (epoch !== listReadEpoch.current) return;
+        subjectScope = selectSubject(subjectList, remembered, linked?.subjectSlug);
+        if (subjectScope) listPath += '&subject=' + encodeURIComponent(subjectScope);
+        if (prefetchedList && listPath === prefetchedPath) {
+          const [result] = await prefetchedList;
+          if (result.status === 'rejected') throw result.reason;
+          response = result.value;
+        } else {
+          response = await readList(listPath);
+        }
+        recentIds = [];
+      } else {
+        [subjectList, response] = await Promise.all([readSubjects, readList(listPath)]);
+      }
       const noteList = vaultMode ? response.notes : response;
       if (!Array.isArray(noteList)) throw new Error('Invalid notes response.');
       if (epoch !== listReadEpoch.current) return;
@@ -343,17 +380,23 @@ export default function NotesPage({
       setSubjects(subjectList);
       setNotes(loadedNotes);
       setOfflineReadOnly(vaultMode && !navigator.onLine);
-      if (vaultMode && navigator.onLine && !isSessionReadStale(notesListPath)) {
+      if (vaultMode && navigator.onLine && !isSessionReadStale(listPath)) {
         try {
           const key = vaultReadCacheKey(vaultOwnerId, vaultRepoId);
-          saveVaultReadCache(window.localStorage, key, subjectList, loadedNotes);
-          saveVaultReadCache(window.sessionStorage, key, subjectList, loadedNotes);
+          const previous = subjectScope ? readVaultReadCache(window.localStorage, key)?.notes || [] : [];
+          const cachedNotes = subjectScope ? mergeRecentVaultNotes(
+            previous.filter(note => note.subjectSlug !== subjectScope), loadedNotes,
+          ) : loadedNotes;
+          saveVaultReadCache(window.localStorage, key, subjectList, cachedNotes);
+          saveVaultReadCache(window.sessionStorage, key, subjectList, cachedNotes);
         } catch { /* Browser cache is optional. */ }
       }
       setNextNotesCursor(vaultMode ? response.nextCursor || null : null);
       setTotalVaultNotes(vaultMode ? response.total : null);
-      const direct = findLinkedVaultNote(linkId, recentNotes) || findLinkedVaultNote(linkId, loadedNotes);
-      setActiveSubject(current => selectSubject(subjectList, current, direct?.subjectSlug));
+      setVaultLibraryTotal(vaultMode ? response.libraryTotal ?? response.total : null);
+      setLoadedSubject(subjectScope);
+      const direct = linked || findLinkedVaultNote(linkId, recentNotes) || findLinkedVaultNote(linkId, loadedNotes);
+      setActiveSubject(current => subjectScope || selectSubject(subjectList, current, direct?.subjectSlug));
       if (direct && openedDeepLinkRef.current !== direct.id) {
         // The link must open the Note itself, not just switch to its
         // subject or show its card in the library.
@@ -382,6 +425,8 @@ export default function NotesPage({
         setActiveSubject(current => selectSubject(cached.subjects, current));
         setNextNotesCursor(null);
         setTotalVaultNotes(null);
+        setVaultLibraryTotal(null);
+        setLoadedSubject('');
         setOfflineReadOnly(true);
         setError('Showing cached Notes. Save changes locally, then reconnect and review pending edits before syncing online.');
       } else {
@@ -390,7 +435,7 @@ export default function NotesPage({
     } finally {
       if (epoch === listReadEpoch.current) { setLoading(false); setHydratingRecent(false); }
     }
-  }, [notesApi, notesListPath, creationOrder, vaultMode, vaultOwnerId, vaultRepoId, setActiveSubject]);
+  }, [notesApi, unscopedNotesPath, creationOrder, scopedCreationOrder, vaultMode, vaultOwnerId, vaultRepoId, setActiveSubject]);
 
   // Only refresh the initial list window. Do not replace a reader, editor,
   // or a larger paginated/search result while the user is working.
@@ -404,6 +449,7 @@ export default function NotesPage({
     if (!isActive() || epoch !== listReadEpoch.current || expandedLibrary.current || listWrites.current) return;
     const list = vaultMode ? result.notes : result;
     if (!Array.isArray(list) || !Array.isArray(subjectList)) return;
+    if (subjectQuery && !subjectList.some(subject => subject.slug === loadedSubject)) return load();
     let refreshedNotes = list;
     if (vaultMode && !creationOrder) {
       let recentIds = [];
@@ -423,16 +469,17 @@ export default function NotesPage({
     setNotes(refreshedNotes);
     setNextNotesCursor(vaultMode ? result.nextCursor || null : null);
     setTotalVaultNotes(vaultMode ? result.total : null);
+    setVaultLibraryTotal(vaultMode ? result.libraryTotal ?? result.total : null);
     setActiveSubject(current => subjectList.some(subject => subject.slug === current) ? current : subjectList[0]?.slug || '');
     setOfflineReadOnly(false);
-  }, [notesApi, notesListPath, creationOrder, vaultMode, vaultOwnerId, vaultRepoId, setActiveSubject]);
+  }, [notesApi, notesListPath, creationOrder, subjectQuery, loadedSubject, load, vaultMode, vaultOwnerId, vaultRepoId, setActiveSubject]);
   useSessionReadRefresh(refreshLibrary, notesListPath,
     !loading && !saving && !noteDialog && !readerNote && !subjectSaving &&
     !showSubjectForm && !loadingMoreNotes && !searchScanBusy && !linkScanBusy && !hydratingRecent);
 
   async function loadMoreVaultNotes() {
     if (!vaultMode || !nextNotesCursor || loadingMoreNotes || loading || searchScanBusy) return;
-    listReadEpoch.current++;
+    const epoch = ++listReadEpoch.current;
     expandedLibrary.current = true;
     setLoadingMoreNotes(true);
     setError('');
@@ -441,6 +488,7 @@ export default function NotesPage({
         notesListPath + '&cursor=' + encodeURIComponent(nextNotesCursor),
         { cache: 'no-store' },
       ));
+      if (epoch !== listReadEpoch.current) return;
       if (!Array.isArray(page.notes)) throw new Error('Invalid notes page.');
       setNotes((existing) => {
         const seen = new Set(existing.map((note) => note.id));
@@ -449,11 +497,12 @@ export default function NotesPage({
       setNextNotesCursor(page.nextCursor || null);
       setTotalVaultNotes(page.total);
     } catch (err) {
+      if (epoch !== listReadEpoch.current) return;
       setError(err.message === 'vault-page-stale'
         ? 'notes changed while loading. Refresh the list after saving your draft.'
         : err.message || 'Could not load more notes.');
     } finally {
-      setLoadingMoreNotes(false);
+      if (epoch === listReadEpoch.current) setLoadingMoreNotes(false);
     }
   }
 
@@ -481,7 +530,7 @@ export default function NotesPage({
         cursor: nextNotesCursor,
         shouldStop: () => controller.signal.aborted || foundSubjectNote || enoughForPage(),
         fetchPage: async (cursor) => responseJson(await sessionFetch(
-          notesApi + '?paged=true&limit=25' + pageOrderQuery + '&cursor=' + encodeURIComponent(cursor),
+          notesApi + '?paged=true&limit=25' + pageOrderQuery + subjectQuery + '&cursor=' + encodeURIComponent(cursor),
           { cache: 'no-store', signal: controller.signal },
         )),
         onPage: (incoming, page) => {
@@ -1590,6 +1639,9 @@ export default function NotesPage({
                 setQuery('');
                 setSelectedTag('');
                 setError('');
+                if (scopedCreationOrder && navigator.onLine && (loading || subject.slug !== loadedSubject)) {
+                  void load(subject.slug, true);
+                }
               }}
               aria-pressed={subject.slug === activeSubject}
             >
@@ -1634,7 +1686,7 @@ export default function NotesPage({
       </section>
 
       <section className="stats" aria-label="Note statistics">
-        <div className="stat"><span className="stat-number">{String(vaultMode ? (totalVaultNotes ?? notes.length) : notes.length).padStart(2, '0')}</span><span className="stat-label">TOTAL NOTES</span></div>
+        <div className="stat"><span className="stat-number">{String(vaultMode ? (vaultLibraryTotal ?? notes.length) : notes.length).padStart(2, '0')}</span><span className="stat-label">TOTAL NOTES</span></div>
         <div className="stat-divider" />
         <div className="stat"><span className="stat-number">{String(subjects.length).padStart(2, '0')}</span><span className="stat-label">SUBJECTS</span></div>
         <div className="stat-spacer" />

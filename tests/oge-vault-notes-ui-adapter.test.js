@@ -47,6 +47,8 @@ test('familiar vault Notes paginates without changing the legacy production endp
   assert.match(page, /vaultMode \? notesApi \+ '\?paged=true&limit=20' : notesApi/);
   assert.match(page, /setNextNotesCursor\(vaultMode \? response\.nextCursor \|\| null : null\)/);
   assert.match(page, /encodeURIComponent\(nextNotesCursor\)/);
+  assert.match(page, /if \(subjectScope\) listPath \+= '&subject=' \+ encodeURIComponent\(subjectScope\)/);
+  assert.match(page, /scopedCreationOrder = creationOrder && !globalSearch/);
   assert.match(page, /setNotes\(\(existing\) => \{/);
   assert.match(page, /Load more notes/);
   assert.match(page, /notes loaded/);

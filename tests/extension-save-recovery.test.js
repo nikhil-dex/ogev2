@@ -64,16 +64,40 @@ test('Notes displays a confirmed save before a slow list refresh and keeps it af
   assert.equal(rows[0], saved);
 });
 
-test('initial subjects and notes requests start before either response arrives', async () => {
+const notesPath = '/api/vault/notes-main?paged=true&limit=20&order=created-desc';
+const subject = '00000000-0000-4000-8000-000000000002';
+
+async function initialNotesRequests({ scopedCreationOrder, search }) {
   const source = await readFile(new URL('../app/notes/page.js', import.meta.url), 'utf8');
   const requests = [];
-  const snippet = source.slice(source.indexOf('      const [subjectList, response]'), source.indexOf('      const noteList ='));
-  const work = vm.runInNewContext('(async () => {' + snippet + '})()', {
+  const snippet = source.slice(source.indexOf('      const readSubjects ='), source.indexOf('      const noteList ='));
+  const work = vm.runInNewContext('(async () => {' + snippet + '\nreturn listPath;})()', {
     sessionFetch: path => new Promise(resolve => requests.push({ path, resolve })),
-    notesListPath: '/api/vault/notes-main?paged=true&limit=20', responseJson: async res => res.json(),
-    isVaultNoteId: () => false, useStale: false, linkId: null,
+    responseJson: async res => res.json(),
+    unscopedNotesPath: notesPath, notesApi: '/api/vault/notes-main', useStale: false,
+    hasDirectLink: false, preferredSubject: '', recentIds: [], epoch: 1, listReadEpoch: { current: 1 },
+    scopedCreationOrder, window: { location: { search } }, URLSearchParams,
+    readSessionViewState: () => undefined,
+    isVaultNoteId: id => id === subject,
+    selectSubject: list => list[0]?.slug,
   });
-  assert.deepEqual(requests.map(r => r.path), ['/api/subjects', '/api/vault/notes-main?paged=true&limit=20']);
-  for (const request of requests) request.resolve(Response.json([]));
-  await work;
+  return { requests, work };
+}
+
+test('initial subjects and known subject notes requests start together', async () => {
+  const { requests, work } = await initialNotesRequests({ scopedCreationOrder: true, search: '?subject=' + subject });
+  assert.deepEqual(requests.map(r => r.path), ['/api/subjects', notesPath + '&subject=' + subject]);
+  requests[0].resolve(Response.json([{ slug: subject }]));
+  requests[1].resolve(Response.json({ notes: [] }));
+  assert.equal(await work, notesPath + '&subject=' + subject);
+});
+
+test('initial library chooses a subject before loading its first page on a fresh visit', async () => {
+  const { requests, work } = await initialNotesRequests({ scopedCreationOrder: true, search: '' });
+  assert.deepEqual(requests.map(r => r.path), ['/api/subjects']);
+  requests[0].resolve(Response.json([{ slug: subject }]));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(requests[1].path, notesPath + '&subject=' + subject);
+  requests[1].resolve(Response.json({ notes: [] }));
+  assert.equal(await work, notesPath + '&subject=' + subject);
 });

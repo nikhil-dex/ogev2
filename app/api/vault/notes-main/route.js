@@ -96,8 +96,8 @@ export async function GET(request) {
       const cursor = params.get('cursor');
       const page = params.get('order') === 'created-desc'
         ? await listVaultNotePage(ctx.client, {
-          limit, cursor,
-          orderByCreation: files => orderVaultFilesByCreation(ctx.db, ctx.client, ctx.ownerId, files),
+          limit, cursor, subject,
+          orderByCreation: (files, selected) => orderVaultFilesByCreation(ctx.db, ctx.client, ctx.ownerId, files, selected),
         })
         : await listVaultNotePage(ctx.client, { limit, cursor });
       return json({ ...page, notes: page.notes
