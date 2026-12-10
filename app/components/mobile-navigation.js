@@ -75,7 +75,7 @@ function WorkspaceDock({ pathname }) {
     ...(config?.news ? [['News', '/news']] : []),
     ...(config?.dictionary ? [['Dictionary', '/dictionary']] : []),
     ...(config?.extension ? [['Browser Extension', '/extension']] : []),
-    ['Profile', '/profile'], ['Settings', '/settings'],
+    ['Tutorial', '/tutorial'], ['Profile', '/profile'], ['Settings', '/settings'],
   ];
   return <div className="oge-mobile-dock">
     {open && <>

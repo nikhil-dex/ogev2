@@ -4,7 +4,7 @@ import { isSameOriginRequest, requiresSameOriginCheck } from './lib/request-orig
 import { loginReturn } from './lib/oge-login-return.js';
 import { applySecurityHeaders, securityHeaderEntries } from './lib/security-headers.js';
 
-const PUBLIC_PATHS = new Set(['/register', '/ogenotes', '/privacy', '/terms', '/support', '/style.css', '/extra.css', '/news.css', '/favicon.svg', '/oge-favicon.png', '/oge-pwa-icon.png', '/oge-social-sharing.png', '/robots.txt', '/manifest.webmanifest', '/oge-apple-touch-icon.png']);
+const PUBLIC_PATHS = new Set(['/register', '/tutorial', '/downloads/ogefloat.zip', '/ogenotes', '/privacy', '/terms', '/support', '/style.css', '/extra.css', '/news.css', '/favicon.svg', '/oge-favicon.png', '/oge-pwa-icon.png', '/oge-social-sharing.png', '/robots.txt', '/manifest.webmanifest', '/oge-apple-touch-icon.png']);
 
 function secure(response, nonce) {
   return applySecurityHeaders(response, nonce);
