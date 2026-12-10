@@ -5,7 +5,7 @@ import styles from './tutorial.module.css';
 
 export const metadata = {
   title: 'Tutorial',
-  description: 'Get started with Oge Notes, OgeFloat, Learning Tracks, and Revision & Study.',
+  description: 'Get started with Oge Notes, OgeFloat, Learning Tracks, Revision & Study, and Study Calendar.',
 };
 
 const guides = [
@@ -60,6 +60,18 @@ const guides = [
     href: '/vault/study',
     action: 'Open Revision & Study',
   },
+  {
+    id: 'calendar',
+    title: 'Study Calendar',
+    description: 'Keep exams, interviews, and study plans in one place, and see the days you saved notes.',
+    steps: [
+      <>Choose a date in <strong>Study Calendar</strong>. Use <strong>Today</strong> to return to the current day.</>,
+      <>Under <strong>Add reminder</strong>, enter a title like “Practice vocabulary,” choose <strong>Study plan</strong> or another category, check the date, and select <strong>Add reminder</strong>.</>,
+      <>Check <strong>Upcoming</strong> for what’s next. Select an entry to jump to its date, then choose <strong>Edit</strong> if your plans change.</>,
+    ],
+    href: '/calendar',
+    action: 'Open Study Calendar',
+  },
 ];
 
 export default function TutorialPage() {
@@ -78,7 +90,7 @@ export default function TutorialPage() {
 
       <section className={styles.hero} aria-labelledby="tutorial-title">
         <h1 id="tutorial-title">Oge tutorial</h1>
-        <p>Save your first note, capture ideas while browsing, and review what you’ve learned.</p>
+        <p>Save your first note, plan your study time, and review what you’ve learned.</p>
       </section>
 
       <div className={styles.layout}>

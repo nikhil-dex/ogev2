@@ -35,10 +35,11 @@ test('the public tutorial is discoverable and its extension download works witho
   await expect(page).toHaveURL(/\/tutorial$/);
   await expect(page.getByRole('heading', { name: 'Oge tutorial' })).toBeVisible();
   const topics = page.getByRole('navigation', { name: 'On this page' });
-  await expect(topics.getByRole('link')).toHaveText(['Notes', 'OgeFloat', 'Learning Tracks', 'Revision & Study']);
+  await expect(topics.getByRole('link')).toHaveText(['Notes', 'OgeFloat', 'Learning Tracks', 'Revision & Study', 'Study Calendar']);
   await topics.getByRole('link', { name: 'OgeFloat' }).click();
   await expect(page).toHaveURL(/\/tutorial#ogefloat$/);
   await expect(page.getByRole('heading', { name: 'OgeFloat' })).toBeInViewport();
+  await expect(page.getByRole('link', { name: 'Open Study Calendar' })).toHaveAttribute('href', '/calendar');
   const download = page.getByRole('link', { name: 'Download OgeFloat' });
   const path = await download.getAttribute('href');
   expect(path).toBe('/downloads/ogefloat.zip');
