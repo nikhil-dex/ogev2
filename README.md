@@ -85,6 +85,8 @@ For browser tests, install the Playwright browsers and use the repository's docu
 
 ### Package OgeFloat for distribution
 
+Bump the version in `extension/manifest.json` before packaging. The site’s notification bell uses that version for the OgeFloat update announcement. Add other announcements in `app/components/workspace-announcements.js`.
+
 From the repository root on macOS or Linux:
 
 ```bash

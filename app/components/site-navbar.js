@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import PixelStrip from './pixel-strip';
+import UpdateNotifications from './update-notifications.js';
 
 const links = [
   { href: '/notes', label: 'Notes' },
@@ -40,5 +41,6 @@ export default function SiteNavbar({ actions = null, notesHref = '/notes', showN
       })}</nav>
       {actions && <div className="site-navbar-actions">{actions}</div>}
     </div>
+    <UpdateNotifications />
   </header><PixelStrip /></>;
 }

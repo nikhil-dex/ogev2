@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import SiteFooter from '../components/site-footer';
 import ThemeToggle from '../components/theme-toggle';
+import UpdateNotifications from '../components/update-notifications.js';
 import styles from './tutorial.module.css';
 
 export const metadata = {
@@ -85,6 +86,7 @@ export default function TutorialPage() {
         <div className="oge-legal-header-actions">
           <Link href="/register" prefetch={false}>Open Oge <span aria-hidden="true">↗</span></Link>
           <ThemeToggle />
+          <UpdateNotifications />
         </div>
       </header>
 
