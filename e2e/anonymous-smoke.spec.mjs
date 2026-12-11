@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 test('anonymous registration renders without OAuth or database access', async ({ page }) => {
   const response = await page.goto('/register');
@@ -51,6 +52,37 @@ test('the public tutorial is discoverable and its extension download works witho
     contents: document.documentElement.scrollWidth,
   }));
   expect(viewport.contents).toBeLessThanOrEqual(viewport.width + 1);
+});
+
+test('the notification bell shows the current OgeFloat release and remembers it after reading', async ({ page }) => {
+  const { version } = JSON.parse(await readFile(new URL('../extension/manifest.json', import.meta.url), 'utf8'));
+  await page.addInitScript(() => {
+    const key = 'oge:read-announcements';
+    if (localStorage.getItem(key) === null) localStorage.setItem(key, '["ogefloat-0.2.7"]');
+  });
+  await page.goto('/tutorial');
+  const bell = page.getByRole('button', { name: 'Notifications, unread updates' });
+  await expect(bell).toBeVisible();
+  await bell.click();
+  const seenBell = page.getByRole('button', { name: 'Notifications', exact: true });
+  await expect(seenBell).toHaveAttribute('aria-expanded', 'true');
+  const updates = page.getByRole('region', { name: 'Notifications' });
+  await expect(updates.getByRole('heading', { name: 'OgeFloat update available' })).toBeVisible();
+  await expect(updates.getByText('Version ' + version)).toBeVisible();
+  await expect(updates.getByRole('link', { name: 'Download update' })).toHaveAttribute('href', '/downloads/ogefloat.zip');
+  const box = await updates.boundingBox();
+  const viewportWidth = await page.evaluate(() => document.documentElement.clientWidth);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth);
+  await page.keyboard.press('Escape');
+  await expect(updates).toBeHidden();
+  await expect(seenBell).toBeFocused();
+  await page.reload();
+  await expect(seenBell).toBeVisible();
+  await expect(seenBell).toHaveAttribute('aria-expanded', 'false');
+  await seenBell.click();
+  await page.mouse.click(2, 120);
+  await expect(updates).toBeHidden();
 });
 
 test('private pages redirect anonymous browsers back to registration', async ({ page }) => {
