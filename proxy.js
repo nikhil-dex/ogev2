@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { notesViewRoute, viewCookie } from './lib/android-notes-view.js';
 import { auth } from './auth.js';
 import { isSameOriginRequest, requiresSameOriginCheck } from './lib/request-origin.js';
 import { loginReturn } from './lib/oge-login-return.js';
@@ -25,7 +26,7 @@ export default auth((request) => {
   const { pathname } = request.nextUrl;
   if (pathname.startsWith('/api/auth/')) return secure(NextResponse.next());
   // MCP authenticates individual tool calls with its own scoped bearer grant.
-  if (['/api/android/password', '/api/android/exchange', '/api/android/session', '/api/android/notes'].includes(pathname)) return secure(NextResponse.next());
+  if (['/api/android/password', '/api/android/exchange', '/api/android/session', '/api/android/notes', '/api/android/notes-view'].includes(pathname)) return secure(NextResponse.next());
   if (pathname === '/.well-known/assetlinks.json' && request.method === 'GET') return secure(NextResponse.next());
   if (pathname === '/android/return' || pathname === '/android/open') return nextWithNonce(request);
   if (pathname === '/mcp') return secure(NextResponse.next());
@@ -41,6 +42,10 @@ export default auth((request) => {
   if (pathname === '/api/extension/authorize-exchange' || pathname === '/api/extension/save-link' || pathname === '/api/extension/profile-links' || pathname === '/api/extension/quick-note' || pathname === '/api/extension/vault-note' || pathname === '/api/extension/vault-quick-note' || pathname === '/api/extension/subjects' || pathname === '/api/extension/notes' || pathname === '/api/extension/learning-track' || pathname === '/api/extension/learning-note') return secure(NextResponse.next());
   if (requiresSameOriginCheck(request) && !isSameOriginRequest(request)) {
     return secure(NextResponse.json({ error: 'Cross-origin request blocked.' }, { status: 403, headers: { 'Cache-Control': 'no-store' } }));
+  }
+  if (request.cookies.has(viewCookie) && notesViewRoute(pathname, request.method)) {
+    // Route handlers validate the scoped cookie after the same-origin check.
+    return pathname === '/vault/notes' ? nextWithNonce(request) : secure(NextResponse.next());
   }
   const isPublic = PUBLIC_PATHS.has(pathname);
   if (!request.auth && !isPublic) {

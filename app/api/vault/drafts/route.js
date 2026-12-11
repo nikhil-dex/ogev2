@@ -1,4 +1,4 @@
-import { auth } from '../../../../auth.js';
+import { notesViewAuth as auth } from '../../../../lib/notes-view-auth.js';
 import { VaultGitHubError } from '../../../../lib/oge-vault-github.js';
 import { getDatabase } from '../../../../lib/mongodb.js';
 import { getVaultNoteClient, readVaultNote } from '../../../../lib/oge-vault-notes.js';
