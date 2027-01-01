@@ -1,0 +1,262 @@
+.section {
+  margin-bottom: 24px;
+  scroll-margin-top: 16px;
+}
+
+.ranges {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.ranges a {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: .8rem;
+  font-weight: 650;
+}
+
+.ranges a[aria-current] {
+  border-color: var(--green);
+  background: color-mix(in srgb, var(--green) 13%, var(--paper));
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 8px;
+  margin: 18px 0 8px;
+}
+
+.metrics div {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--wash);
+}
+
+.metrics dt {
+  color: var(--muted);
+  font-size: .8rem;
+}
+
+.metrics dd {
+  margin: 4px 0 0;
+  font-size: 1.65rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.section .coverage {
+  margin: 8px 0 18px;
+}
+
+.card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+
+.card h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.card p {
+  margin: 6px 0 10px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  color: var(--muted);
+  margin-top: 10px;
+  font-size: .8rem;
+}
+
+.legend span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+.activitySwatch {
+  background: #358464;
+}
+
+.signupSwatch {
+  background: #769ee0;
+}
+
+.trendScroll {
+  overflow-x: auto;
+  margin-top: 14px;
+  padding-bottom: 2px;
+}
+
+.trend {
+  display: flex;
+  min-width: 100%;
+  gap: 8px;
+}
+
+.scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 18px;
+  height: 126px;
+  color: var(--muted);
+  font-size: .75rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.columns {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(var(--days), minmax(10px, 1fr));
+  min-width: max(260px, calc(var(--days) * 10px));
+}
+
+.column {
+  min-width: 0;
+}
+
+.bars {
+  display: flex;
+  justify-content: center;
+  align-items: end;
+  gap: 1px;
+  height: 126px;
+  padding-inline: 1px;
+  border-bottom: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+  background: linear-gradient(to top, transparent 50%, var(--line) 50%, transparent calc(50% + 1px));
+}
+
+.bars span {
+  width: min(45%, 18px);
+  border-radius: 2px 2px 0 0;
+}
+
+.tick {
+  display: block;
+  width: max-content;
+  font-size: .66rem;
+  color: var(--muted);
+  padding-top: 4px;
+}
+
+.data {
+  margin-top: 12px;
+  color: var(--ink);
+  font-size: .8rem;
+}
+
+.data summary {
+  cursor: pointer;
+  width: fit-content;
+}
+
+.tableWrap {
+  max-height: 290px;
+  overflow: auto;
+  margin-top: 8px;
+}
+
+.tableWrap table {
+  width: 100%;
+  min-width: 220px;
+  border-collapse: collapse;
+}
+
+.tableWrap th,
+.tableWrap td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.breakdown {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.ranks {
+  display: grid;
+  gap: 11px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ranks li > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--ink);
+  font-size: .86rem;
+}
+
+.ranks strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ranks small {
+  color: var(--muted);
+}
+
+.ranks meter {
+  display: block;
+  width: 100%;
+  height: 9px;
+  margin-top: 5px;
+  border-radius: 10px;
+  background: var(--wash);
+}
+
+.ranks meter::-webkit-meter-bar {
+  border: 0;
+  background: var(--wash);
+}
+
+.ranks meter::-webkit-meter-optimum-value {
+  border-radius: 10px;
+  background: #358464;
+}
+
+.ranks meter::-moz-meter-bar {
+  border-radius: 10px;
+  background: #358464;
+}
+
+@media (max-width: 680px) {
+  .breakdown {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .card {
+    padding: 12px;
+  }
+
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

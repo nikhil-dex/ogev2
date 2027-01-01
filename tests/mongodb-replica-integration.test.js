@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { MongoClient } from 'mongodb';
 import { withAtomicBackupImport } from '../lib/atomic-backup-import.js';
 import { withActiveOwnerMutation } from '../lib/active-owner-mutation.js';
+import { recordWorkspaceActivity } from '../lib/record-workspace-activity.js';
+import { getWorkspaceAnalytics } from '../lib/oge-admin-analytics.js';
 import { deleteSubjectAtomically } from '../lib/atomic-subject-deletion.js';
 import { deleteAccountDataAtomically, ACCOUNT_OWNER_COLLECTIONS } from '../lib/account-deletion-transaction.js';
 import { promoteStagedVaultFileIndex } from '../lib/oge-vault-file-index-promotion.js';
@@ -53,6 +55,51 @@ async function isolatedDatabase(run) {
     try { await db.dropDatabase(); } finally { await client.close(); }
   }
 }
+
+test('workspace analytics counts distinct visits and mature signup cohorts', realDatabase, async () => {
+  await isolatedDatabase(async (db) => {
+    const when = day => new Date('2026-12-' + day + 'T08:00:00Z');
+    const users = db.collection('users');
+    await users.createIndex({ 'workspaceActivity.day': 1 }, { sparse: true });
+    await users.insertMany([
+      { googleSub: 'owner-A', sessionVersion: epochA, createdAt: when('01'), onboardingComplete: true,
+        workspaceActivity: [{ day: '2026-01-01', modules: ['notes'] }] },
+      { googleSub: 'owner-B', sessionVersion: epochA, createdAt: when('01') },
+      { googleSub: 'owner-C', sessionVersion: epochA, createdAt: when('09') },
+      { googleSub: 'owner-D', sessionVersion: epochB, createdAt: when('10') },
+    ]);
+    const visit = (owner, module, day, version = epochA) => recordWorkspaceActivity(db, owner, version, module, when(day));
+    const before = await getWorkspaceAnalytics(db, 30, when('10'));
+    assert.equal(before.newUsers, 4);
+    assert.equal(before.active, 0);
+
+    await Promise.all([
+      visit('owner-A', 'notes', '01'),
+      visit('owner-A', 'notes', '01'),
+      visit('owner-A', 'files', '01'),
+    ]);
+    await visit('owner-A', 'notes', '02');
+    await visit('owner-A', 'notes', '08');
+    await visit('owner-B', 'notes', '02');
+    await visit('owner-C', 'calendar', '09');
+    await visit('owner-C', 'calendar', '10');
+    await visit('owner-D', 'notes', '10', epochA);
+    assert.equal((await users.findOne({ googleSub: 'owner-D' })).workspaceActivity, undefined);
+    const first = (await users.findOne({ googleSub: 'owner-A' })).workspaceActivity
+      .find(row => row.day === '2026-12-01');
+    assert.deepEqual([...first.modules].sort(), ['files', 'notes']);
+    const stats = await getWorkspaceAnalytics(db, 30, when('10'));
+    assert.equal(stats.trackingSince, '2026-12-01');
+    assert.equal(stats.trend[0].active, null);
+    assert.equal(stats.trend.find(row => row.day === '2026-12-02').active, 2);
+    assert.equal(stats.todayActive, 1);
+    assert.equal(stats.active, 3);
+    assert.equal(stats.repeat, 2);
+    assert.equal(stats.onboarded, 1);
+    assert.deepEqual(stats.modules.map(row => [row.id, row.users]), [['notes', 2], ['files', 1], ['calendar', 1]]);
+    assert.deepEqual(stats.retention.map(({ accounts, returned }) => [accounts, returned]), [[2, 2], [2, 1], [0, 0]]);
+  });
+});
 
 test('real MongoDB transaction commits owner and note together', realDatabase, async () => {
   await isolatedDatabase(async (db) => {

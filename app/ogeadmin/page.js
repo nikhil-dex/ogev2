@@ -1,4 +1,7 @@
 import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
+import AnalyticsDashboard from './analytics-dashboard.js';
+import { analyticsRange } from '../../lib/oge-admin-analytics.js';
 import { requireOgeAdmin } from '../../lib/oge-admin.js';
 import { revokeAccountSessions, deleteManagedAccount } from './actions.js';
 
@@ -29,6 +32,7 @@ export default async function OgeAdminPage({ searchParams }) {
   if (!admin) notFound();
   const query = await searchParams;
   const search = plain(query?.q);
+  const range = analyticsRange(query?.range);
   const page = Math.min(10000, Math.max(1, Number.parseInt(String(query?.page || '1'), 10) || 1));
   const filter = adminSearchFilter(search);
   const users = admin.db.collection('users');
@@ -65,10 +69,14 @@ export default async function OgeAdminPage({ searchParams }) {
         <article><span>Oge Cloud users</span><strong>{cloudUsers}</strong></article>
         <article><span>Learning tracks</span><strong>{tracks}</strong></article>
       </section>
+      <Suspense fallback={<p role="status">Loading usage analytics…</p>}>
+        <AnalyticsDashboard db={admin.db} range={range} search={search} page={page} />
+      </Suspense>
       <section className="oge-admin-section" aria-labelledby="accounts-heading">
         <div className="oge-admin-heading"><div><span className="oge-admin-eyebrow">MANAGEMENT</span><h2 id="accounts-heading">User accounts</h2><p>Search accounts, revoke sessions or delete eligible accounts. Notes and files remain private.</p></div></div>
         {status && <p className="oge-admin-alert" role="status">{status}</p>}
         <form method="GET" action="/ogeadmin" className="oge-admin-search">
+          <input type="hidden" name="range" value={range} />
           <label htmlFor="admin-search">Search email, username or name</label>
           <div><input id="admin-search" name="q" defaultValue={search} maxLength={90} placeholder="Search users…" /><button type="submit">Search</button></div>
         </form>
@@ -108,8 +116,8 @@ export default async function OgeAdminPage({ searchParams }) {
             </tbody></table>
         </div>
         <nav className="oge-admin-pagination" aria-label="Account pages">
-          {page > 1 && <a href={`/ogeadmin?page=${page-1}&q=${encodeURIComponent(search)}`}>← Previous</a>}
-          {page * PAGE_SIZE < totalMatches && <a href={`/ogeadmin?page=${page+1}&q=${encodeURIComponent(search)}`}>Next →</a>}
+          {page > 1 && <a href={`/ogeadmin?page=${page-1}&q=${encodeURIComponent(search)}&range=${range}`}>← Previous</a>}
+          {page * PAGE_SIZE < totalMatches && <a href={`/ogeadmin?page=${page+1}&q=${encodeURIComponent(search)}&range=${range}`}>Next →</a>}
         </nav>
         <p className="oge-admin-footnote">Revoking sessions signs a user out; they can sign in again. Deletion is irreversible. Choose Keep GitHub repository for connected accounts; unsaved drafts or unfinished Vault operations still block deletion. GitHub repositories are never deleted.</p>
       </section>
